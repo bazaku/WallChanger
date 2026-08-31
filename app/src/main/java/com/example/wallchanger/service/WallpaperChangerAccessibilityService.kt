@@ -23,6 +23,7 @@ class WallpaperChangerAccessibilityService : AccessibilityService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private lateinit var wallpaperUpdater: WallpaperUpdater
     private lateinit var keyguardManager: KeyguardManager
+    private var isReceiverRegistered = false
 
     private val screenOffReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -34,6 +35,7 @@ class WallpaperChangerAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        if (isReceiverRegistered) return
         keyguardManager = getSystemService(KeyguardManager::class.java)
         val repository = FolderRepository(
             AppDatabase.getInstance(this).folderDao(),
@@ -50,10 +52,12 @@ class WallpaperChangerAccessibilityService : AccessibilityService() {
             IntentFilter(Intent.ACTION_SCREEN_OFF),
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
+        isReceiverRegistered = true
     }
 
     override fun onDestroy() {
         unregisterReceiver(screenOffReceiver)
+        isReceiverRegistered = false
         super.onDestroy()
     }
 
