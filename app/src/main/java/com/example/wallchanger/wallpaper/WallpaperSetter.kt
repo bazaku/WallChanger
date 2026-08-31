@@ -12,7 +12,7 @@ class SystemWallpaperSetter(private val context: Context) : WallpaperSetter {
         return try {
             context.contentResolver.openInputStream(imageUri)?.use { input ->
                 val bytes = input.readBytes()
-                val sampled = decodeSampled(bytes)
+                val sampled = decodeSampled(bytes) ?: return@use false
                 WallpaperManager.getInstance(context).setStream(
                     sampled,
                     null,
@@ -30,7 +30,7 @@ class SystemWallpaperSetter(private val context: Context) : WallpaperSetter {
         }
     }
 
-    private fun decodeSampled(bytes: ByteArray): java.io.InputStream {
+    private fun decodeSampled(bytes: ByteArray): java.io.InputStream? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
 
@@ -43,7 +43,7 @@ class SystemWallpaperSetter(private val context: Context) : WallpaperSetter {
         }
 
         val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
-        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) ?: return null
         val output = java.io.ByteArrayOutputStream()
         bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, output)
         return java.io.ByteArrayInputStream(output.toByteArray())
