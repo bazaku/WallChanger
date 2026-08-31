@@ -7,41 +7,34 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
+import com.example.wallchanger.data.AndroidUriPermissionManager
+import com.example.wallchanger.data.AppDatabase
+import com.example.wallchanger.data.FolderRepository
+import com.example.wallchanger.ui.FolderListScreen
+import com.example.wallchanger.ui.FolderListViewModel
 import com.example.wallchanger.ui.theme.WallChangerTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+
+        val repository = FolderRepository(
+            AppDatabase.getInstance(this).folderDao(),
+            AndroidUriPermissionManager(this),
+        )
+        val viewModel = FolderListViewModel(repository)
+
         setContent {
             WallChangerTheme {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Android",
-                        modifier = Modifier.padding(innerPadding)
+                    FolderListScreen(
+                        viewModel = viewModel,
+                        modifier = Modifier.padding(innerPadding),
                     )
                 }
             }
         }
-    }
-}
-
-@Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
-    )
-}
-
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    WallChangerTheme {
-        Greeting("Android")
     }
 }
