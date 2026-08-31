@@ -17,6 +17,7 @@ import com.example.wallchanger.wallpaper.WallpaperUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 class WallpaperChangerAccessibilityService : AccessibilityService() {
@@ -56,8 +57,9 @@ class WallpaperChangerAccessibilityService : AccessibilityService() {
     }
 
     override fun onDestroy() {
-        unregisterReceiver(screenOffReceiver)
+        if (isReceiverRegistered) unregisterReceiver(screenOffReceiver)
         isReceiverRegistered = false
+        scope.cancel()
         super.onDestroy()
     }
 
