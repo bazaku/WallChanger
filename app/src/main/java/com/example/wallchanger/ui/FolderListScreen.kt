@@ -3,6 +3,7 @@ package com.example.wallchanger.ui
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -13,27 +14,61 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
 import androidx.documentfile.provider.DocumentFile
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import com.example.wallchanger.data.WatchedFolder
+import com.example.wallchanger.service.WallpaperChangerAccessibilityService
+
+private fun isAutoWallpaperEnabled(context: android.content.Context): Boolean {
+    val enabledServices = Settings.Secure.getString(
+        context.contentResolver,
+        Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+    ) ?: return false
+    val serviceName = "${context.packageName}/${WallpaperChangerAccessibilityService::class.java.name}"
+    return enabledServices.split(':').any { it.equals(serviceName, ignoreCase = true) }
+}
 
 @Composable
 fun FolderListScreen(viewModel: FolderListViewModel, modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val folders by viewModel.folders.collectAsState()
+    var autoWallpaperEnabled by remember { mutableStateOf(isAutoWallpaperEnabled(context)) }
+    var showEnableDialog by remember { mutableStateOf(false) }
+
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                autoWallpaperEnabled = isAutoWallpaperEnabled(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     val pickFolderLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocumentTree(),
@@ -47,10 +82,32 @@ fun FolderListScreen(viewModel: FolderListViewModel, modifier: Modifier = Modifi
         Button(onClick = { pickFolderLauncher.launch(null) }) {
             Text("+ Add folder")
         }
+        Spacer(modifier = Modifier.height(8.dp))
         Button(onClick = {
-            context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            viewModel.applyWallpaperNow { success ->
+                val message = if (success) "Wallpaper changed" else "No image available"
+                Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+            }
         }) {
-            Text("Enable auto wallpaper")
+            Text("Change wallpaper now")
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        if (autoWallpaperEnabled) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Filled.CheckCircle,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+                Text(
+                    "Auto wallpaper is on",
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+            }
+        } else {
+            Button(onClick = { showEnableDialog = true }) {
+                Text("Turn on auto wallpaper")
+            }
         }
         LazyColumn {
             items(folders, key = { it.uri }) { folder ->
@@ -61,6 +118,32 @@ fun FolderListScreen(viewModel: FolderListViewModel, modifier: Modifier = Modifi
                 )
             }
         }
+    }
+
+    if (showEnableDialog) {
+        AlertDialog(
+            onDismissRequest = { showEnableDialog = false },
+            title = { Text("Turn on auto wallpaper") },
+            text = {
+                Text(
+                    "You'll be taken to Accessibility settings. There, tap \"WallChanger\", " +
+                        "then turn on the toggle and confirm.",
+                )
+            },
+            confirmButton = {
+                Button(onClick = {
+                    showEnableDialog = false
+                    context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                }) {
+                    Text("Continue")
+                }
+            },
+            dismissButton = {
+                Button(onClick = { showEnableDialog = false }) {
+                    Text("Cancel")
+                }
+            },
+        )
     }
 }
 

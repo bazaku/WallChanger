@@ -14,6 +14,9 @@ import com.example.wallchanger.data.FolderRepository
 import com.example.wallchanger.ui.FolderListScreen
 import com.example.wallchanger.ui.FolderListViewModel
 import com.example.wallchanger.ui.theme.WallChangerTheme
+import com.example.wallchanger.wallpaper.DocumentFileImageSource
+import com.example.wallchanger.wallpaper.SystemWallpaperSetter
+import com.example.wallchanger.wallpaper.WallpaperUpdater
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -24,7 +27,12 @@ class MainActivity : ComponentActivity() {
             AppDatabase.getInstance(this).folderDao(),
             AndroidUriPermissionManager(this),
         )
-        val viewModel = FolderListViewModel(repository)
+        val wallpaperUpdater = WallpaperUpdater(
+            folderProvider = repository,
+            imageSource = DocumentFileImageSource(this),
+            wallpaperSetter = SystemWallpaperSetter(this),
+        )
+        val viewModel = FolderListViewModel(repository, wallpaperUpdater)
 
         setContent {
             WallChangerTheme {
