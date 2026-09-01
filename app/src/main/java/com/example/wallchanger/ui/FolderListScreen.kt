@@ -106,18 +106,17 @@ fun FolderListScreen(
         viewModel.addFolder(uri, displayName)
     }
 
-    Box(modifier = modifier) {
+    Box(
+        modifier = modifier
+            .background(MaterialTheme.colorScheme.background),
+    ) {
         backgroundUri?.let { uri ->
             AsyncImage(
                 model = uri,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
+                alpha = 0.5f,
                 modifier = Modifier.matchParentSize(),
-            )
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .background(MaterialTheme.colorScheme.background.copy(alpha = 0.5f)),
             )
         }
         Scaffold(
