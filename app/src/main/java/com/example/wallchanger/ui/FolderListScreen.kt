@@ -20,15 +20,20 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -63,6 +68,7 @@ private fun isAutoWallpaperEnabled(context: android.content.Context): Boolean {
     return enabledServices.split(':').any { it.equals(serviceName, ignoreCase = true) }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FolderListScreen(viewModel: FolderListViewModel, modifier: Modifier = Modifier) {
     val context = LocalContext.current
@@ -89,44 +95,54 @@ fun FolderListScreen(viewModel: FolderListViewModel, modifier: Modifier = Modifi
         viewModel.addFolder(uri, displayName)
     }
 
-    Column(modifier = modifier.fillMaxSize().padding(16.dp)) {
-        Button(onClick = { pickFolderLauncher.launch(null) }) {
-            Text("+ Add folder")
-        }
-        Spacer(modifier = Modifier.height(8.dp))
-        Button(onClick = {
-            viewModel.applyWallpaperNow { success ->
-                val message = if (success) "Wallpaper changed" else "No image available"
-                Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+    Scaffold(
+        modifier = modifier,
+        topBar = {
+            TopAppBar(
+                title = { Text("Wall Changer") },
+                actions = {
+                    IconButton(onClick = {
+                        viewModel.applyWallpaperNow { success ->
+                            val message = if (success) "Wallpaper changed" else "No image available"
+                            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                        }
+                    }) {
+                        Icon(Icons.Filled.Refresh, contentDescription = "Change wallpaper now")
+                    }
+                    IconButton(onClick = { pickFolderLauncher.launch(null) }) {
+                        Icon(Icons.Filled.Add, contentDescription = "Add folder")
+                    }
+                },
+            )
+        },
+    ) { innerPadding ->
+        Column(modifier = Modifier.fillMaxSize().padding(innerPadding).padding(16.dp)) {
+            if (autoWallpaperEnabled) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        Icons.Filled.CheckCircle,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        "Auto wallpaper is on",
+                        modifier = Modifier.padding(start = 8.dp),
+                    )
+                }
+            } else {
+                Button(onClick = { showEnableDialog = true }) {
+                    Text("Turn on auto wallpaper")
+                }
             }
-        }) {
-            Text("Change wallpaper now")
-        }
-        Spacer(modifier = Modifier.height(8.dp))
-        if (autoWallpaperEnabled) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    Icons.Filled.CheckCircle,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-                Text(
-                    "Auto wallpaper is on",
-                    modifier = Modifier.padding(start = 8.dp),
-                )
-            }
-        } else {
-            Button(onClick = { showEnableDialog = true }) {
-                Text("Turn on auto wallpaper")
-            }
-        }
-        LazyColumn {
-            items(folders, key = { it.uri }) { folder ->
-                FolderRow(
-                    folder = folder,
-                    onToggle = { enabled -> viewModel.setEnabled(Uri.parse(folder.uri), enabled) },
-                    onRemove = { viewModel.removeFolder(Uri.parse(folder.uri)) },
-                )
+            Spacer(modifier = Modifier.height(8.dp))
+            LazyColumn {
+                items(folders, key = { it.uri }) { folder ->
+                    FolderRow(
+                        folder = folder,
+                        onToggle = { enabled -> viewModel.setEnabled(Uri.parse(folder.uri), enabled) },
+                        onRemove = { viewModel.removeFolder(Uri.parse(folder.uri)) },
+                    )
+                }
             }
         }
     }
