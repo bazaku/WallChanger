@@ -166,7 +166,7 @@ private fun FolderRow(
     val context = LocalContext.current
     val previewImageUri by produceState<android.net.Uri?>(initialValue = null, folder.uri) {
         value = withContext(Dispatchers.IO) {
-            DocumentFileImageSource(context).listImages(Uri.parse(folder.uri)).firstOrNull()
+            DocumentFileImageSource(context).listImages(Uri.parse(folder.uri)).lastOrNull()
         }
     }
 
