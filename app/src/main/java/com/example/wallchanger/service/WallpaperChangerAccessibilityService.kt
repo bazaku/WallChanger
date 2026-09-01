@@ -12,6 +12,7 @@ import com.example.wallchanger.data.AndroidUriPermissionManager
 import com.example.wallchanger.data.AppDatabase
 import com.example.wallchanger.data.FolderRepository
 import com.example.wallchanger.wallpaper.DocumentFileImageSource
+import com.example.wallchanger.wallpaper.LastWallpaperStore
 import com.example.wallchanger.wallpaper.SystemWallpaperSetter
 import com.example.wallchanger.wallpaper.WallpaperUpdater
 import kotlinx.coroutines.CoroutineScope
@@ -46,6 +47,7 @@ class WallpaperChangerAccessibilityService : AccessibilityService() {
             folderProvider = repository,
             imageSource = DocumentFileImageSource(this),
             wallpaperSetter = SystemWallpaperSetter(this),
+            lastWallpaperStore = LastWallpaperStore(this),
         )
         ContextCompat.registerReceiver(
             this,

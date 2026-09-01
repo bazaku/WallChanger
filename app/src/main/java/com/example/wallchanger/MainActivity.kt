@@ -13,6 +13,7 @@ import com.example.wallchanger.ui.FolderListScreen
 import com.example.wallchanger.ui.FolderListViewModel
 import com.example.wallchanger.ui.theme.WallChangerTheme
 import com.example.wallchanger.wallpaper.DocumentFileImageSource
+import com.example.wallchanger.wallpaper.LastWallpaperStore
 import com.example.wallchanger.wallpaper.SystemWallpaperSetter
 import com.example.wallchanger.wallpaper.WallpaperUpdater
 
@@ -25,10 +26,12 @@ class MainActivity : ComponentActivity() {
             AppDatabase.getInstance(this).folderDao(),
             AndroidUriPermissionManager(this),
         )
+        val lastWallpaperStore = LastWallpaperStore(this)
         val wallpaperUpdater = WallpaperUpdater(
             folderProvider = repository,
             imageSource = DocumentFileImageSource(this),
             wallpaperSetter = SystemWallpaperSetter(this),
+            lastWallpaperStore = lastWallpaperStore,
         )
         val viewModel = FolderListViewModel(repository, wallpaperUpdater)
 
@@ -36,6 +39,7 @@ class MainActivity : ComponentActivity() {
             WallChangerTheme {
                 FolderListScreen(
                     viewModel = viewModel,
+                    lastWallpaperStore = lastWallpaperStore,
                     modifier = Modifier.fillMaxSize(),
                 )
             }

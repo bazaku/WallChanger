@@ -3,7 +3,6 @@ package com.example.wallchanger.ui
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
-import android.widget.Space
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -56,8 +55,14 @@ import coil.compose.AsyncImage
 import com.example.wallchanger.data.WatchedFolder
 import com.example.wallchanger.service.WallpaperChangerAccessibilityService
 import com.example.wallchanger.wallpaper.DocumentFileImageSource
+import com.example.wallchanger.wallpaper.LastWallpaperStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+
+private fun existingWallpaperUri(context: android.content.Context, store: LastWallpaperStore): Uri? {
+    val uri = store.get() ?: return null
+    return uri.takeIf { DocumentFile.fromSingleUri(context, it)?.exists() == true }
+}
 
 private fun isAutoWallpaperEnabled(context: android.content.Context): Boolean {
     val enabledServices = Settings.Secure.getString(
@@ -70,17 +75,23 @@ private fun isAutoWallpaperEnabled(context: android.content.Context): Boolean {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FolderListScreen(viewModel: FolderListViewModel, modifier: Modifier = Modifier) {
+fun FolderListScreen(
+    viewModel: FolderListViewModel,
+    lastWallpaperStore: LastWallpaperStore,
+    modifier: Modifier = Modifier,
+) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val folders by viewModel.folders.collectAsState()
     var autoWallpaperEnabled by remember { mutableStateOf(isAutoWallpaperEnabled(context)) }
     var showEnableDialog by remember { mutableStateOf(false) }
+    var backgroundUri by remember { mutableStateOf(existingWallpaperUri(context, lastWallpaperStore)) }
 
     androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 autoWallpaperEnabled = isAutoWallpaperEnabled(context)
+                backgroundUri = existingWallpaperUri(context, lastWallpaperStore)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -95,16 +106,35 @@ fun FolderListScreen(viewModel: FolderListViewModel, modifier: Modifier = Modifi
         viewModel.addFolder(uri, displayName)
     }
 
-    Scaffold(
-        modifier = modifier,
+    Box(modifier = modifier) {
+        backgroundUri?.let { uri ->
+            AsyncImage(
+                model = uri,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize(),
+            )
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(MaterialTheme.colorScheme.background.copy(alpha = 0.5f)),
+            )
+        }
+        Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
                 title = { Text("Wall Changer") },
+                colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+                    containerColor = Color.Transparent,
+                ),
                 actions = {
                     IconButton(onClick = {
                         viewModel.applyWallpaperNow { success ->
                             val message = if (success) "Wallpaper changed" else "No image available"
                             Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                            if (success) backgroundUri = existingWallpaperUri(context, lastWallpaperStore)
                         }
                     }) {
                         Icon(Icons.Filled.Refresh, contentDescription = "Change wallpaper now")
@@ -145,6 +175,7 @@ fun FolderListScreen(viewModel: FolderListViewModel, modifier: Modifier = Modifi
                 }
             }
         }
+    }
     }
 
     if (showEnableDialog) {
