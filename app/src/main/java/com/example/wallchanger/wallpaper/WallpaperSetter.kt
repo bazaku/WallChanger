@@ -2,7 +2,9 @@ package com.example.wallchanger.wallpaper
 
 import android.app.WallpaperManager
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.BitmapRegionDecoder
 import android.graphics.Rect
 import android.net.Uri
 import android.util.Log
@@ -11,18 +13,17 @@ import java.io.IOException
 class SystemWallpaperSetter(private val context: Context) : WallpaperSetter {
     override fun setWallpaper(imageUri: Uri): Boolean {
         return try {
-            val cropHint = context.contentResolver.openInputStream(imageUri)?.use { input ->
-                centerFillCropHint(input)
-            } ?: return false
-            context.contentResolver.openInputStream(imageUri)?.use { input ->
-                WallpaperManager.getInstance(context).setStream(
-                    input,
-                    cropHint,
-                    true,
-                    WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK,
-                )
-                true
-            } ?: false
+            val displayMetrics = context.resources.displayMetrics
+            val bitmap = decodeCroppedBitmap(imageUri, displayMetrics.widthPixels, displayMetrics.heightPixels)
+                ?: return false
+            WallpaperManager.getInstance(context).setBitmap(
+                bitmap,
+                null,
+                true,
+                WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK,
+            )
+            bitmap.recycle()
+            true
         } catch (e: IOException) {
             Log.w(TAG, "Failed to set wallpaper from $imageUri", e)
             false
@@ -32,15 +33,43 @@ class SystemWallpaperSetter(private val context: Context) : WallpaperSetter {
         }
     }
 
-    private fun centerFillCropHint(input: java.io.InputStream): Rect? {
+    private fun decodeCroppedBitmap(imageUri: Uri, reqWidth: Int, reqHeight: Int): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeStream(input, null, bounds)
-        val width = bounds.outWidth
-        val height = bounds.outHeight
-        if (width <= 0 || height <= 0) return null
+        val opened = context.contentResolver.openInputStream(imageUri)?.use { input ->
+            BitmapFactory.decodeStream(input, null, bounds)
+            true
+        }
+        if (opened != true || bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
 
-        val displayMetrics = context.resources.displayMetrics
-        val targetAspect = displayMetrics.widthPixels.toFloat() / displayMetrics.heightPixels
+        val cropRect = centerFillCropRect(bounds.outWidth, bounds.outHeight, reqWidth, reqHeight)
+        val options = BitmapFactory.Options().apply {
+            inSampleSize = calculateInSampleSize(cropRect.width(), cropRect.height(), reqWidth, reqHeight)
+        }
+        val cropped = context.contentResolver.openInputStream(imageUri)?.use { input ->
+            val decoder = BitmapRegionDecoder.newInstance(input) ?: return null
+            try {
+                decoder.decodeRegion(cropRect, options)
+            } finally {
+                decoder.recycle()
+            }
+        } ?: return null
+
+        if (cropped.width == reqWidth && cropped.height == reqHeight) return cropped
+        val scaled = Bitmap.createScaledBitmap(cropped, reqWidth, reqHeight, true)
+        cropped.recycle()
+        return scaled
+    }
+
+    private fun calculateInSampleSize(width: Int, height: Int, reqWidth: Int, reqHeight: Int): Int {
+        var inSampleSize = 1
+        while (width / (inSampleSize * 2) >= reqWidth && height / (inSampleSize * 2) >= reqHeight) {
+            inSampleSize *= 2
+        }
+        return inSampleSize
+    }
+
+    private fun centerFillCropRect(width: Int, height: Int, reqWidth: Int, reqHeight: Int): Rect {
+        val targetAspect = reqWidth.toFloat() / reqHeight
         val imageAspect = width.toFloat() / height
 
         return if (imageAspect > targetAspect) {
