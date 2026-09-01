@@ -6,7 +6,9 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,18 +32,26 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
 import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import coil.compose.AsyncImage
 import com.example.wallchanger.data.WatchedFolder
 import com.example.wallchanger.service.WallpaperChangerAccessibilityService
+import com.example.wallchanger.wallpaper.DocumentFileImageSource
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private fun isAutoWallpaperEnabled(context: android.content.Context): Boolean {
     val enabledServices = Settings.Secure.getString(
@@ -153,15 +163,42 @@ private fun FolderRow(
     onToggle: (Boolean) -> Unit,
     onRemove: () -> Unit,
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
+    val context = LocalContext.current
+    val previewImageUri by produceState<android.net.Uri?>(initialValue = null, folder.uri) {
+        value = withContext(Dispatchers.IO) {
+            DocumentFileImageSource(context).listImages(Uri.parse(folder.uri)).firstOrNull()
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
+            .clip(MaterialTheme.shapes.medium),
     ) {
-        Text(folder.displayName, modifier = Modifier.padding(end = 8.dp))
-        Switch(checked = folder.enabled, onCheckedChange = onToggle)
-        IconButton(onClick = onRemove) {
-            Icon(Icons.Filled.Delete, contentDescription = "Remove folder")
+        AsyncImage(
+            model = previewImageUri,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.matchParentSize(),
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color.Black.copy(alpha = 0.35f))
+                .padding(horizontal = 8.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                folder.displayName,
+                color = Color.White,
+                modifier = Modifier.padding(end = 8.dp),
+            )
+            Switch(checked = folder.enabled, onCheckedChange = onToggle)
+            IconButton(onClick = onRemove) {
+                Icon(Icons.Filled.Delete, contentDescription = "Remove folder", tint = Color.White)
+            }
         }
     }
 }
