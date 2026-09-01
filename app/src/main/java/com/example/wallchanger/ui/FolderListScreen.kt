@@ -154,7 +154,7 @@ fun FolderListScreen(
             }
             Spacer(modifier = Modifier.height(8.dp))
             LazyColumn {
-                items(folders, key = { it.uri }) { folder ->
+                items(folders.sortedBy { it.displayName }, key = { it.uri }) { folder ->
                     FolderRow(
                         folder = folder,
                         onToggle = { enabled -> viewModel.setEnabled(Uri.parse(folder.uri), enabled) },
@@ -205,6 +205,7 @@ private fun FolderRow(
             DocumentFileImageSource(context).listImages(Uri.parse(folder.uri)).lastOrNull()
         }
     }
+    var showRemoveDialog by remember { mutableStateOf(false) }
 
     Box(
         modifier = Modifier
@@ -233,9 +234,30 @@ private fun FolderRow(
             )
             Spacer(modifier = Modifier.weight(1f))
             Switch(checked = folder.enabled, onCheckedChange = onToggle)
-            IconButton(onClick = onRemove) {
+            IconButton(onClick = { showRemoveDialog = true }) {
                 Icon(Icons.Filled.Delete, contentDescription = "Remove folder", tint = Color.White)
             }
         }
+    }
+
+    if (showRemoveDialog) {
+        AlertDialog(
+            onDismissRequest = { showRemoveDialog = false },
+            title = { Text("Remove folder") },
+            text = { Text("Remove \"${folder.displayName}\" from watched folders?") },
+            confirmButton = {
+                Button(onClick = {
+                    showRemoveDialog = false
+                    onRemove()
+                }) {
+                    Text("Remove")
+                }
+            },
+            dismissButton = {
+                Button(onClick = { showRemoveDialog = false }) {
+                    Text("Cancel")
+                }
+            },
+        )
     }
 }
