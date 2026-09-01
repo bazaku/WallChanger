@@ -3,6 +3,7 @@ package com.example.wallchanger.ui
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import android.widget.Space
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -195,6 +196,7 @@ private fun FolderRow(
                 color = Color.White,
                 modifier = Modifier.padding(end = 8.dp),
             )
+            Spacer(modifier = Modifier.weight(1f))
             Switch(checked = folder.enabled, onCheckedChange = onToggle)
             IconButton(onClick = onRemove) {
                 Icon(Icons.Filled.Delete, contentDescription = "Remove folder", tint = Color.White)
