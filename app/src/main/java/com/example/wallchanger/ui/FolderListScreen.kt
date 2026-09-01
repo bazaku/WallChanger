@@ -147,19 +147,7 @@ fun FolderListScreen(
         },
     ) { innerPadding ->
         Column(modifier = Modifier.fillMaxSize().padding(innerPadding).padding(16.dp)) {
-            if (autoWallpaperEnabled) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        Icons.Filled.CheckCircle,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
-                    Text(
-                        "Auto wallpaper is on",
-                        modifier = Modifier.padding(start = 8.dp),
-                    )
-                }
-            } else {
+            if (!autoWallpaperEnabled) {
                 Button(onClick = { showEnableDialog = true }) {
                     Text("Turn on auto wallpaper")
                 }
