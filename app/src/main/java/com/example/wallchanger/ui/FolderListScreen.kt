@@ -1,8 +1,9 @@
 package com.example.wallchanger.ui
 
+import android.app.WallpaperManager
+import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
-import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -53,9 +54,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import coil.compose.AsyncImage
 import com.example.wallchanger.data.WatchedFolder
-import com.example.wallchanger.service.WallpaperChangerAccessibilityService
+import com.example.wallchanger.service.WallChangerWallpaperService
 import com.example.wallchanger.wallpaper.DocumentFileImageSource
 import com.example.wallchanger.wallpaper.LastWallpaperStore
+import com.example.wallchanger.wallpaper.isWallChangerLiveWallpaperActive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -64,14 +66,8 @@ private fun existingWallpaperUri(context: android.content.Context, store: LastWa
     return uri.takeIf { DocumentFile.fromSingleUri(context, it)?.exists() == true }
 }
 
-private fun isAutoWallpaperEnabled(context: android.content.Context): Boolean {
-    val enabledServices = Settings.Secure.getString(
-        context.contentResolver,
-        Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
-    ) ?: return false
-    val serviceName = "${context.packageName}/${WallpaperChangerAccessibilityService::class.java.name}"
-    return enabledServices.split(':').any { it.equals(serviceName, ignoreCase = true) }
-}
+private fun isAutoWallpaperEnabled(context: android.content.Context): Boolean =
+    isWallChangerLiveWallpaperActive(context)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -170,15 +166,17 @@ fun FolderListScreen(
             onDismissRequest = { showEnableDialog = false },
             title = { Text("Turn on auto wallpaper") },
             text = {
-                Text(
-                    "You'll be taken to Accessibility settings. There, tap \"WallChanger\", " +
-                        "then turn on the toggle and confirm.",
-                )
+                Text("This sets WallChanger as your live wallpaper so it can rotate images automatically.")
             },
             confirmButton = {
                 Button(onClick = {
                     showEnableDialog = false
-                    context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                    val componentName = ComponentName(context, WallChangerWallpaperService::class.java)
+                    context.startActivity(
+                        Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).apply {
+                            putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, componentName)
+                        },
+                    )
                 }) {
                     Text("Continue")
                 }

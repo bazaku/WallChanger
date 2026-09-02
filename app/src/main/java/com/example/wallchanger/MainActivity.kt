@@ -15,6 +15,7 @@ import com.example.wallchanger.ui.theme.WallChangerTheme
 import com.example.wallchanger.wallpaper.DocumentFileImageSource
 import com.example.wallchanger.wallpaper.LastWallpaperStore
 import com.example.wallchanger.wallpaper.WallpaperUpdater
+import com.example.wallchanger.wallpaper.isWallChangerLiveWallpaperActive
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -30,7 +31,12 @@ class MainActivity : ComponentActivity() {
             folderProvider = repository,
             imageSource = DocumentFileImageSource(this),
         )
-        val viewModel = FolderListViewModel(repository, wallpaperUpdater)
+        val viewModel = FolderListViewModel(
+            repository = repository,
+            wallpaperUpdater = wallpaperUpdater,
+            lastWallpaperStore = lastWallpaperStore,
+            isLiveWallpaperActive = { isWallChangerLiveWallpaperActive(this) },
+        )
 
         setContent {
             WallChangerTheme {

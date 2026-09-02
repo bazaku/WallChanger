@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.wallchanger.data.FolderRepository
 import com.example.wallchanger.data.WatchedFolder
+import com.example.wallchanger.wallpaper.LastWallpaperStore
 import com.example.wallchanger.wallpaper.WallpaperUpdater
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -14,6 +15,8 @@ import kotlinx.coroutines.launch
 class FolderListViewModel(
     private val repository: FolderRepository,
     private val wallpaperUpdater: WallpaperUpdater,
+    private val lastWallpaperStore: LastWallpaperStore,
+    private val isLiveWallpaperActive: () -> Boolean,
 ) : ViewModel() {
     val folders: StateFlow<List<WatchedFolder>> = repository.observeFolders()
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -31,6 +34,15 @@ class FolderListViewModel(
     }
 
     fun applyWallpaperNow(onResult: (Boolean) -> Unit) {
-        viewModelScope.launch { onResult(wallpaperUpdater.pickNext() != null) }
+        viewModelScope.launch {
+            if (isLiveWallpaperActive()) {
+                lastWallpaperStore.requestRotate()
+                onResult(true)
+            } else {
+                val next = wallpaperUpdater.pickNext()
+                if (next != null) lastWallpaperStore.set(next)
+                onResult(next != null)
+            }
+        }
     }
 }

@@ -1,4 +1,3 @@
 <resources>
     <string name="app_name">Wall Changer</string>
-    <string name="accessibility_service_description">Lets WallChanger detect when you lock your screen so it can change your wallpaper. WallChanger does not read screen content.</string>
 </resources>
