@@ -50,6 +50,20 @@ class LastWallpaperStore(context: Context) {
         prefs.unregisterOnSharedPreferenceChangeListener(listener)
     }
 
+    fun registerUriChangeListener(
+        onUriChanged: () -> Unit,
+    ): SharedPreferences.OnSharedPreferenceChangeListener {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == KEY_URI) onUriChanged()
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        return listener
+    }
+
+    fun unregisterUriChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener) {
+        prefs.unregisterOnSharedPreferenceChangeListener(listener)
+    }
+
     private companion object {
         const val PREFS_NAME = "last_wallpaper"
         const val KEY_URI = "uri"

@@ -100,6 +100,13 @@ fun FolderListScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    androidx.compose.runtime.DisposableEffect(lastWallpaperStore) {
+        val listener = lastWallpaperStore.registerUriChangeListener {
+            backgroundUri = existingWallpaperUri(context, lastWallpaperStore)
+        }
+        onDispose { lastWallpaperStore.unregisterUriChangeListener(listener) }
+    }
+
     val pickFolderLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocumentTree(),
     ) { uri: Uri? ->
@@ -133,9 +140,8 @@ fun FolderListScreen(
                 actions = {
                     IconButton(onClick = {
                         viewModel.applyWallpaperNow { success ->
-                            val message = if (success) "Wallpaper changed" else "No image available"
+                            val message = if (success) "Wallpaper changed" else "No changed"
                             Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
-                            if (success) backgroundUri = existingWallpaperUri(context, lastWallpaperStore)
                         }
                     }) {
                         Icon(Icons.Filled.Refresh, contentDescription = "Change wallpaper now")
