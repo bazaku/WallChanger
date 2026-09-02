@@ -56,14 +56,13 @@ class WallChangerWallpaperService : WallpaperService() {
 
         override fun onCreate(surfaceHolder: SurfaceHolder) {
             super.onCreate(surfaceHolder)
-
-            ContextCompat.registerReceiver(
-                this@WallChangerWallpaperService,
-                userPresentReceiver,
-                IntentFilter(Intent.ACTION_USER_PRESENT),
-                ContextCompat.RECEIVER_NOT_EXPORTED,
-            )
-            receiverRegistered = true
+            if (!receiverRegistered) {
+                registerReceiver(
+                    userPresentReceiver,
+                    IntentFilter(Intent.ACTION_USER_PRESENT)
+                )
+                receiverRegistered = true
+            }
 
             rotateRequestListener = lastWallpaperStore.registerRotateRequestListener { rotate() }
 
