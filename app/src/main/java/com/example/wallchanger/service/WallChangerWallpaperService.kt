@@ -1,0 +1,159 @@
+package com.example.wallchanger.service
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.SharedPreferences
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.service.wallpaper.WallpaperService
+import android.view.SurfaceHolder
+import androidx.core.content.ContextCompat
+import com.example.wallchanger.data.AndroidUriPermissionManager
+import com.example.wallchanger.data.AppDatabase
+import com.example.wallchanger.data.FolderRepository
+import com.example.wallchanger.wallpaper.BitmapCropUtil
+import com.example.wallchanger.wallpaper.DocumentFileImageSource
+import com.example.wallchanger.wallpaper.LastWallpaperStore
+import com.example.wallchanger.wallpaper.WallpaperUpdater
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+
+class WallChangerWallpaperService : WallpaperService() {
+    override fun onCreateEngine(): Engine = RotatingEngine()
+
+    inner class RotatingEngine : Engine() {
+        private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+        private val mainHandler = Handler(Looper.getMainLooper())
+
+        private val lastWallpaperStore = LastWallpaperStore(this@WallChangerWallpaperService)
+        private val wallpaperUpdater = WallpaperUpdater(
+            folderProvider = FolderRepository(
+                AppDatabase.getInstance(this@WallChangerWallpaperService).folderDao(),
+                AndroidUriPermissionManager(this@WallChangerWallpaperService),
+            ),
+            imageSource = DocumentFileImageSource(this@WallChangerWallpaperService),
+        )
+
+        private var currentBitmap: Bitmap? = null
+        private var rotateRequestListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
+        private var receiverRegistered = false
+
+        private val userPresentReceiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                if (intent.action == Intent.ACTION_USER_PRESENT) rotate()
+            }
+        }
+
+        override fun onCreate(surfaceHolder: SurfaceHolder) {
+            super.onCreate(surfaceHolder)
+
+            ContextCompat.registerReceiver(
+                this@WallChangerWallpaperService,
+                userPresentReceiver,
+                IntentFilter(Intent.ACTION_USER_PRESENT),
+                ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
+            receiverRegistered = true
+
+            rotateRequestListener = lastWallpaperStore.registerRotateRequestListener { rotate() }
+
+            lastWallpaperStore.get()?.let { uri -> drawExisting(uri) }
+        }
+
+        override fun onSurfaceCreated(holder: SurfaceHolder) {
+            super.onSurfaceCreated(holder)
+            currentBitmap?.let { drawStatic(it) }
+        }
+
+        override fun onSurfaceRedrawNeeded(holder: SurfaceHolder) {
+            super.onSurfaceRedrawNeeded(holder)
+            currentBitmap?.let { drawStatic(it) }
+        }
+
+        override fun onDestroy() {
+            if (receiverRegistered) {
+                this@WallChangerWallpaperService.unregisterReceiver(userPresentReceiver)
+                receiverRegistered = false
+            }
+            rotateRequestListener?.let { lastWallpaperStore.unregisterRotateRequestListener(it) }
+            scope.cancel()
+            super.onDestroy()
+        }
+
+        private fun drawExisting(uri: Uri) {
+            scope.launch {
+                val frame = surfaceHolder.surfaceFrame
+                if (frame.width() <= 0 || frame.height() <= 0) return@launch
+                val bitmap = BitmapCropUtil.decodeCroppedBitmap(
+                    this@WallChangerWallpaperService,
+                    uri,
+                    frame.width(),
+                    frame.height(),
+                ) ?: return@launch
+                currentBitmap = bitmap
+                drawStatic(bitmap)
+            }
+        }
+
+        private fun rotate() {
+            scope.launch {
+                val next = wallpaperUpdater.pickNext() ?: return@launch
+                val frame = surfaceHolder.surfaceFrame
+                if (frame.width() <= 0 || frame.height() <= 0) return@launch
+                val nextBitmap = BitmapCropUtil.decodeCroppedBitmap(
+                    this@WallChangerWallpaperService,
+                    next,
+                    frame.width(),
+                    frame.height(),
+                ) ?: return@launch
+
+                crossfade(currentBitmap, nextBitmap)
+                currentBitmap = nextBitmap
+                lastWallpaperStore.set(next)
+            }
+        }
+
+        private fun crossfade(from: Bitmap?, to: Bitmap) {
+            if (from == null) {
+                drawStatic(to)
+                return
+            }
+            val frameCount = 12
+            val frameDurationMs = 30L
+            val paint = Paint()
+
+            for (frameIndex in 0..frameCount) {
+                mainHandler.postDelayed({
+                    val alpha = frameIndex.toFloat() / frameCount
+                    val canvas = surfaceHolder.lockCanvas() ?: return@postDelayed
+                    try {
+                        paint.alpha = 255
+                        canvas.drawBitmap(from, 0f, 0f, paint)
+                        paint.alpha = (alpha * 255).toInt()
+                        canvas.drawBitmap(to, 0f, 0f, paint)
+                    } finally {
+                        surfaceHolder.unlockCanvasAndPost(canvas)
+                    }
+                }, frameIndex * frameDurationMs)
+            }
+        }
+
+        private fun drawStatic(bitmap: Bitmap) {
+            val canvas: Canvas = surfaceHolder.lockCanvas() ?: return
+            try {
+                canvas.drawBitmap(bitmap, 0f, 0f, null)
+            } finally {
+                surfaceHolder.unlockCanvasAndPost(canvas)
+            }
+        }
+    }
+}
