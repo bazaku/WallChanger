@@ -111,6 +111,7 @@ class WallChangerWallpaperService : WallpaperService() {
                 val next = wallpaperUpdater.pickNext() ?: return@launch
                 val frame = surfaceHolder.surfaceFrame
                 if (frame.width() <= 0 || frame.height() <= 0) return@launch
+                lastWallpaperStore.set(next)
                 val nextBitmap = withContext(Dispatchers.IO) {
                     BitmapCropUtil.decodeCroppedBitmap(
                         this@WallChangerWallpaperService,
@@ -122,7 +123,6 @@ class WallChangerWallpaperService : WallpaperService() {
 
                 crossfade(currentBitmap, nextBitmap)
                 currentBitmap = nextBitmap
-                lastWallpaperStore.set(next)
             }
         }
 
