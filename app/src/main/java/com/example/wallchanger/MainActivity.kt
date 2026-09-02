@@ -14,7 +14,6 @@ import com.example.wallchanger.ui.FolderListViewModel
 import com.example.wallchanger.ui.theme.WallChangerTheme
 import com.example.wallchanger.wallpaper.DocumentFileImageSource
 import com.example.wallchanger.wallpaper.LastWallpaperStore
-import com.example.wallchanger.wallpaper.SystemWallpaperSetter
 import com.example.wallchanger.wallpaper.WallpaperUpdater
 
 class MainActivity : ComponentActivity() {
@@ -30,8 +29,6 @@ class MainActivity : ComponentActivity() {
         val wallpaperUpdater = WallpaperUpdater(
             folderProvider = repository,
             imageSource = DocumentFileImageSource(this),
-            wallpaperSetter = SystemWallpaperSetter(this),
-            lastWallpaperStore = lastWallpaperStore,
         )
         val viewModel = FolderListViewModel(repository, wallpaperUpdater)
 

@@ -31,6 +31,6 @@ class FolderListViewModel(
     }
 
     fun applyWallpaperNow(onResult: (Boolean) -> Unit) {
-        viewModelScope.launch { onResult(wallpaperUpdater.updateWallpaper()) }
+        viewModelScope.launch { onResult(wallpaperUpdater.pickNext() != null) }
     }
 }
