@@ -26,6 +26,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class WallChangerWallpaperService : WallpaperService() {
     override fun onCreateEngine(): Engine = RotatingEngine()
@@ -93,12 +94,14 @@ class WallChangerWallpaperService : WallpaperService() {
             scope.launch {
                 val frame = surfaceHolder.surfaceFrame
                 if (frame.width() <= 0 || frame.height() <= 0) return@launch
-                val bitmap = BitmapCropUtil.decodeCroppedBitmap(
-                    this@WallChangerWallpaperService,
-                    uri,
-                    frame.width(),
-                    frame.height(),
-                ) ?: return@launch
+                val bitmap = withContext(Dispatchers.IO) {
+                    BitmapCropUtil.decodeCroppedBitmap(
+                        this@WallChangerWallpaperService,
+                        uri,
+                        frame.width(),
+                        frame.height(),
+                    )
+                } ?: return@launch
                 currentBitmap = bitmap
                 drawStatic(bitmap)
             }
@@ -109,12 +112,14 @@ class WallChangerWallpaperService : WallpaperService() {
                 val next = wallpaperUpdater.pickNext() ?: return@launch
                 val frame = surfaceHolder.surfaceFrame
                 if (frame.width() <= 0 || frame.height() <= 0) return@launch
-                val nextBitmap = BitmapCropUtil.decodeCroppedBitmap(
-                    this@WallChangerWallpaperService,
-                    next,
-                    frame.width(),
-                    frame.height(),
-                ) ?: return@launch
+                val nextBitmap = withContext(Dispatchers.IO) {
+                    BitmapCropUtil.decodeCroppedBitmap(
+                        this@WallChangerWallpaperService,
+                        next,
+                        frame.width(),
+                        frame.height(),
+                    )
+                } ?: return@launch
 
                 crossfade(currentBitmap, nextBitmap)
                 currentBitmap = nextBitmap
