@@ -7,13 +7,11 @@ import android.graphics.BitmapRegionDecoder
 import android.graphics.Rect
 import android.net.Uri
 import android.util.Log
-import androidx.annotation.RequiresApi
 import java.io.IOException
 
 object BitmapCropUtil {
     private const val TAG = "BitmapCropUtil"
 
-    @RequiresApi(31)
     fun decodeCroppedBitmap(context: Context, imageUri: Uri, reqWidth: Int, reqHeight: Int): Bitmap? {
         return try {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -27,8 +25,9 @@ object BitmapCropUtil {
             val options = BitmapFactory.Options().apply {
                 inSampleSize = calculateInSampleSize(cropRect.width(), cropRect.height(), reqWidth, reqHeight)
             }
-            val cropped = context.contentResolver.openInputStream(imageUri)?.use { input ->
-                val decoder = BitmapRegionDecoder.newInstance(input) ?: return null
+            val cropped = context.contentResolver.openFileDescriptor(imageUri, "r")?.use { pfd ->
+                // FileDescriptor overload works since API 1 (minSdk 26); InputStream needs API 31
+                val decoder = BitmapRegionDecoder.newInstance(pfd.fileDescriptor, false) ?: return null
                 try {
                     decoder.decodeRegion(cropRect, options)
                 } finally {

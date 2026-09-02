@@ -21,8 +21,6 @@ import org.junit.Before
 import org.junit.Test
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.`when`
-import org.mockito.Mockito.any
-import kotlinx.coroutines.runBlocking
 
 private class FakeFolderDao : FolderDao {
     val folders = MutableStateFlow<List<WatchedFolder>>(emptyList())
