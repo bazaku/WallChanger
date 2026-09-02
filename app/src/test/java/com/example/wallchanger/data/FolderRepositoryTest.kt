@@ -31,6 +31,16 @@ private class FakeFolderDao : FolderDao {
             if (it.uri == uri) it.copy(enabled = enabled) else it
         }
     }
+
+    override suspend fun setSchedule(uri: String, activeDaysMask: Int, startMinuteOfDay: Int, endMinuteOfDay: Int) {
+        folders.value = folders.value.map {
+            if (it.uri == uri) {
+                it.copy(activeDaysMask = activeDaysMask, startMinuteOfDay = startMinuteOfDay, endMinuteOfDay = endMinuteOfDay)
+            } else {
+                it
+            }
+        }
+    }
 }
 
 private class FakeUriPermissionManager : UriPermissionManager {

@@ -1,11 +1,13 @@
 package com.example.wallchanger.data
 
 import android.net.Uri
+import java.time.LocalDateTime
 import kotlinx.coroutines.flow.Flow
 
 interface FolderProvider {
     fun observeFolders(): Flow<List<WatchedFolder>>
     suspend fun getEnabledFolders(): List<WatchedFolder>
+    suspend fun getEligibleFolders(): List<WatchedFolder>
 }
 
 class FolderRepository(
@@ -15,6 +17,13 @@ class FolderRepository(
     override fun observeFolders(): Flow<List<WatchedFolder>> = dao.observeAll()
 
     override suspend fun getEnabledFolders(): List<WatchedFolder> = dao.getEnabled()
+
+    override suspend fun getEligibleFolders(): List<WatchedFolder> {
+        val now = LocalDateTime.now()
+        val today = now.dayOfWeek
+        val minuteOfDay = now.toLocalTime().toSecondOfDay() / 60
+        return dao.getEnabled().filter { it.isDayActive(today) && it.isTimeActive(minuteOfDay) }
+    }
 
     suspend fun addFolder(uri: Uri, displayName: String) {
         permissionManager.persist(uri)
@@ -28,5 +37,9 @@ class FolderRepository(
 
     suspend fun setEnabled(uri: Uri, enabled: Boolean) {
         dao.setEnabled(uri.toString(), enabled)
+    }
+
+    suspend fun setSchedule(uri: Uri, activeDaysMask: Int, startMinuteOfDay: Int, endMinuteOfDay: Int) {
+        dao.setSchedule(uri.toString(), activeDaysMask, startMinuteOfDay, endMinuteOfDay)
     }
 }

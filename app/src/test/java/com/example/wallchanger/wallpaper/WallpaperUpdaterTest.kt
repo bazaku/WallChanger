@@ -17,6 +17,7 @@ import org.robolectric.RobolectricTestRunner
 private class FakeFolderProvider(private val enabled: List<WatchedFolder>) : FolderProvider {
     override fun observeFolders(): Flow<List<WatchedFolder>> = flowOf(enabled)
     override suspend fun getEnabledFolders(): List<WatchedFolder> = enabled
+    override suspend fun getEligibleFolders(): List<WatchedFolder> = enabled
 }
 
 private class FakeImageSource(private val imagesByFolder: Map<String, List<Uri>>) : ImageSource {

@@ -22,18 +22,24 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.foundation.layout.FlowRow
+import com.example.wallchanger.data.activeDays
+import java.time.DayOfWeek
+import java.time.LocalTime
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -154,6 +160,9 @@ fun FolderListScreen(
                         folder = folder,
                         onToggle = { enabled -> viewModel.setEnabled(Uri.parse(folder.uri), enabled) },
                         onRemove = { viewModel.removeFolder(Uri.parse(folder.uri)) },
+                        onSetSchedule = { days, startMinute, endMinute ->
+                            viewModel.setSchedule(Uri.parse(folder.uri), days, startMinute, endMinute)
+                        },
                     )
                 }
             }
@@ -195,6 +204,7 @@ private fun FolderRow(
     folder: WatchedFolder,
     onToggle: (Boolean) -> Unit,
     onRemove: () -> Unit,
+    onSetSchedule: (Set<DayOfWeek>, Int, Int) -> Unit,
 ) {
     val context = LocalContext.current
     val previewImageUri by produceState<android.net.Uri?>(initialValue = null, folder.uri) {
@@ -202,7 +212,9 @@ private fun FolderRow(
             DocumentFileImageSource(context).listImages(Uri.parse(folder.uri)).lastOrNull()
         }
     }
+    var showActionsDialog by remember { mutableStateOf(false) }
     var showRemoveDialog by remember { mutableStateOf(false) }
+    var showScheduleDialog by remember { mutableStateOf(false) }
 
     Box(
         modifier = Modifier
@@ -224,17 +236,50 @@ private fun FolderRow(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                folder.displayName,
-                color = Color.White,
-                modifier = Modifier.padding(end = 8.dp),
-            )
+            Column(modifier = Modifier.padding(end = 8.dp)) {
+                Text(folder.displayName, color = Color.White)
+                scheduleSummary(folder)?.let { summary ->
+                    Text(
+                        summary,
+                        color = Color.White.copy(alpha = 0.8f),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
             Spacer(modifier = Modifier.weight(1f))
             Switch(checked = folder.enabled, onCheckedChange = onToggle)
-            IconButton(onClick = { showRemoveDialog = true }) {
-                Icon(Icons.Filled.Delete, contentDescription = "Remove folder", tint = Color.White)
+            IconButton(onClick = { showActionsDialog = true }) {
+                Icon(Icons.Filled.MoreVert, contentDescription = "Folder actions", tint = Color.White)
             }
         }
+    }
+
+    if (showActionsDialog) {
+        AlertDialog(
+            onDismissRequest = { showActionsDialog = false },
+            title = { Text(folder.displayName) },
+            text = {
+                Column {
+                    TextButton(onClick = {
+                        showActionsDialog = false
+                        showScheduleDialog = true
+                    }) {
+                        Text("Schedule")
+                    }
+                    TextButton(onClick = {
+                        showActionsDialog = false
+                        showRemoveDialog = true
+                    }) {
+                        Text("Remove")
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = { showActionsDialog = false }) {
+                    Text("Close")
+                }
+            },
+        )
     }
 
     if (showRemoveDialog) {
@@ -257,4 +302,134 @@ private fun FolderRow(
             },
         )
     }
+
+    if (showScheduleDialog) {
+        ScheduleDialog(
+            folder = folder,
+            onDismiss = { showScheduleDialog = false },
+            onSave = { days, startMinute, endMinute ->
+                showScheduleDialog = false
+                onSetSchedule(days, startMinute, endMinute)
+            },
+        )
+    }
+}
+
+@Composable
+private fun ScheduleDialog(
+    folder: WatchedFolder,
+    onDismiss: () -> Unit,
+    onSave: (Set<DayOfWeek>, Int, Int) -> Unit,
+) {
+    var selectedDays by remember { mutableStateOf(folder.activeDays()) }
+    var startMinute by remember { mutableStateOf(folder.startMinuteOfDay) }
+    var endMinute by remember { mutableStateOf(folder.endMinuteOfDay) }
+    var pickingStart by remember { mutableStateOf(false) }
+    var pickingEnd by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Schedule") },
+        text = {
+            Column {
+                Text("Active days")
+                FlowRow(modifier = Modifier.padding(top = 8.dp, bottom = 16.dp)) {
+                    DayOfWeek.values().forEach { day ->
+                        FilterChip(
+                            modifier = Modifier.padding(end = 4.dp),
+                            selected = day in selectedDays,
+                            onClick = {
+                                selectedDays = if (day in selectedDays) {
+                                    selectedDays - day
+                                } else {
+                                    selectedDays + day
+                                }
+                            },
+                            label = { Text(day.name.take(3)) },
+                        )
+                    }
+                }
+                Text("Active time")
+                Row(modifier = Modifier.padding(top = 8.dp)) {
+                    TextButton(onClick = { pickingStart = true }) {
+                        Text(minuteOfDayToLabel(startMinute))
+                    }
+                    Text("to")
+                    TextButton(onClick = { pickingEnd = true }) {
+                        Text(minuteOfDayToLabel(endMinute))
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = { onSave(selectedDays, startMinute, endMinute) }) {
+                Text("Save")
+            }
+        },
+        dismissButton = {
+            Button(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        },
+    )
+
+    if (pickingStart) {
+        TimePickerDialog(
+            initialMinuteOfDay = startMinute,
+            onDismiss = { pickingStart = false },
+            onConfirm = { minute -> startMinute = minute; pickingStart = false },
+        )
+    }
+    if (pickingEnd) {
+        TimePickerDialog(
+            initialMinuteOfDay = endMinute,
+            onDismiss = { pickingEnd = false },
+            onConfirm = { minute -> endMinute = minute; pickingEnd = false },
+        )
+    }
+}
+
+private fun minuteOfDayToLabel(minuteOfDay: Int): String =
+    LocalTime.of((minuteOfDay / 60) % 24, minuteOfDay % 60).toString()
+
+private fun scheduleSummary(folder: WatchedFolder): String? {
+    val allDays = folder.activeDays().size == 7
+    val allDay = folder.startMinuteOfDay == 0 && folder.endMinuteOfDay == 1440
+    if (allDays && allDay) return null
+
+    val daysLabel = if (allDays) {
+        "Every day"
+    } else {
+        DayOfWeek.values().filter { it in folder.activeDays() }.joinToString(", ") { it.name.take(3) }
+    }
+    val timeLabel = if (allDay) "all day" else "${minuteOfDayToLabel(folder.startMinuteOfDay)} - ${minuteOfDayToLabel(folder.endMinuteOfDay)}"
+    return "$daysLabel · $timeLabel"
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TimePickerDialog(
+    initialMinuteOfDay: Int,
+    onDismiss: () -> Unit,
+    onConfirm: (Int) -> Unit,
+) {
+    val state = androidx.compose.material3.rememberTimePickerState(
+        initialHour = (initialMinuteOfDay / 60) % 24,
+        initialMinute = initialMinuteOfDay % 60,
+        is24Hour = true,
+    )
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        text = { androidx.compose.material3.TimePicker(state = state) },
+        confirmButton = {
+            Button(onClick = { onConfirm(state.hour * 60 + state.minute) }) {
+                Text("OK")
+            }
+        },
+        dismissButton = {
+            Button(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        },
+    )
 }

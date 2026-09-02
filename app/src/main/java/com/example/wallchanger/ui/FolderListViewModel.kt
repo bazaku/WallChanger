@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.wallchanger.data.FolderRepository
 import com.example.wallchanger.data.WatchedFolder
+import com.example.wallchanger.data.daysMaskOf
+import java.time.DayOfWeek
 import com.example.wallchanger.wallpaper.LastWallpaperStore
 import com.example.wallchanger.wallpaper.WallpaperUpdater
 import kotlinx.coroutines.flow.SharingStarted
@@ -31,6 +33,12 @@ class FolderListViewModel(
 
     fun setEnabled(uri: Uri, enabled: Boolean) {
         viewModelScope.launch { repository.setEnabled(uri, enabled) }
+    }
+
+    fun setSchedule(uri: Uri, activeDays: Set<DayOfWeek>, startMinuteOfDay: Int, endMinuteOfDay: Int) {
+        viewModelScope.launch {
+            repository.setSchedule(uri, daysMaskOf(activeDays), startMinuteOfDay, endMinuteOfDay)
+        }
     }
 
     fun applyWallpaperNow(onResult: (Boolean) -> Unit) {

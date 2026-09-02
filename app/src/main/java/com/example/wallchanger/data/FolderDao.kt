@@ -22,4 +22,10 @@ interface FolderDao {
 
     @Query("UPDATE watched_folders SET enabled = :enabled WHERE uri = :uri")
     suspend fun setEnabled(uri: String, enabled: Boolean)
+
+    @Query(
+        "UPDATE watched_folders SET activeDaysMask = :activeDaysMask, " +
+            "startMinuteOfDay = :startMinuteOfDay, endMinuteOfDay = :endMinuteOfDay WHERE uri = :uri",
+    )
+    suspend fun setSchedule(uri: String, activeDaysMask: Int, startMinuteOfDay: Int, endMinuteOfDay: Int)
 }
