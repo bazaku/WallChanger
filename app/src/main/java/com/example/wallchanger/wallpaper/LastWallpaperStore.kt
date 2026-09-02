@@ -3,6 +3,8 @@ package com.example.wallchanger.wallpaper
 import android.content.Context
 import android.content.SharedPreferences
 import android.net.Uri
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 
 class LastWallpaperStore(context: Context) {
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -15,6 +17,23 @@ class LastWallpaperStore(context: Context) {
 
     fun requestRotate() {
         prefs.edit().putLong(KEY_ROTATE_REQUEST, System.currentTimeMillis()).apply()
+    }
+
+    suspend fun requestRotateAndAwaitUpdate(timeoutMs: Long = 3000): Boolean {
+        return withTimeoutOrNull(timeoutMs) {
+            suspendCancellableCoroutine<Boolean> { cont ->
+                lateinit var listener: SharedPreferences.OnSharedPreferenceChangeListener
+                listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+                    if (key == KEY_URI) {
+                        prefs.unregisterOnSharedPreferenceChangeListener(listener)
+                        cont.resume(true) {}
+                    }
+                }
+                prefs.registerOnSharedPreferenceChangeListener(listener)
+                cont.invokeOnCancellation { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+                requestRotate()
+            }
+        } ?: false
     }
 
     fun registerRotateRequestListener(

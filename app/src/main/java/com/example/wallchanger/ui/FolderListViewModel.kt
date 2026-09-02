@@ -36,8 +36,7 @@ class FolderListViewModel(
     fun applyWallpaperNow(onResult: (Boolean) -> Unit) {
         viewModelScope.launch {
             if (isLiveWallpaperActive()) {
-                lastWallpaperStore.requestRotate()
-                onResult(true)
+                onResult(lastWallpaperStore.requestRotateAndAwaitUpdate())
             } else {
                 val next = wallpaperUpdater.pickNext()
                 if (next != null) lastWallpaperStore.set(next)
