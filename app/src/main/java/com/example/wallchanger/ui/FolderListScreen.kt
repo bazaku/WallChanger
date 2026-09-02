@@ -367,8 +367,13 @@ private fun ScheduleDialog(
             }
         },
         dismissButton = {
-            Button(onClick = onDismiss) {
-                Text("Cancel")
+            Row {
+                TextButton(onClick = { onSave(DayOfWeek.values().toSet(), 0, 1440) }) {
+                    Text("Reset")
+                }
+                Button(onClick = onDismiss) {
+                    Text("Cancel")
+                }
             }
         },
     )
