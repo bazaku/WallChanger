@@ -1,9 +1,6 @@
 package com.example.wallchanger.ui
 
-import android.content.ActivityNotFoundException
-import android.content.Intent
 import android.net.Uri
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -45,24 +42,13 @@ import java.time.DayOfWeek
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private fun openFolderInExternalApp(context: android.content.Context, treeUri: Uri) {
-    val intent = Intent(Intent.ACTION_VIEW).apply {
-        setDataAndType(treeUri, "vnd.android.document/directory")
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    }
-    try {
-        context.startActivity(intent)
-    } catch (e: ActivityNotFoundException) {
-        Toast.makeText(context, "No app to open this folder", Toast.LENGTH_SHORT).show()
-    }
-}
-
 @Composable
 fun FolderRow(
     folder: WatchedFolder,
     onToggle: (Boolean) -> Unit,
     onRemove: () -> Unit,
     onSetSchedule: (Set<DayOfWeek>, Int, Int) -> Unit,
+    onClick: () -> Unit,
 ) {
     val context = LocalContext.current
     val previewImageUri by produceState<Uri?>(initialValue = null, folder.uri) {
@@ -80,7 +66,7 @@ fun FolderRow(
             .fillMaxWidth()
             .padding(vertical = 4.dp)
             .clip(MaterialTheme.shapes.medium)
-            .clickable { openFolderInExternalApp(context, Uri.parse(folder.uri)) },
+            .clickable(onClick = onClick),
     ) {
         AsyncImage(
             model = previewImageUri,

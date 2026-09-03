@@ -5,6 +5,7 @@ import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -57,6 +58,16 @@ private fun existingWallpaperUri(context: android.content.Context, store: LastWa
 private fun isAutoWallpaperEnabled(context: android.content.Context): Boolean =
     isWallChangerLiveWallpaperActive(context)
 
+private sealed class FolderListRoute {
+    object ListRoute : FolderListRoute()
+    data class Preview(val folder: com.example.wallchanger.data.WatchedFolder) : FolderListRoute()
+    data class Fullscreen(
+        val folder: com.example.wallchanger.data.WatchedFolder,
+        val images: List<Uri>,
+        val initialIndex: Int,
+    ) : FolderListRoute()
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FolderListScreen(
@@ -70,6 +81,7 @@ fun FolderListScreen(
     var autoWallpaperEnabled by remember { mutableStateOf(isAutoWallpaperEnabled(context)) }
     var showEnableDialog by remember { mutableStateOf(false) }
     var backgroundUri by remember { mutableStateOf(existingWallpaperUri(context, lastWallpaperStore)) }
+    var route by remember { mutableStateOf<FolderListRoute>(FolderListRoute.ListRoute) }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -95,6 +107,36 @@ fun FolderListScreen(
         if (uri == null) return@rememberLauncherForActivityResult
         val displayName = DocumentFile.fromTreeUri(context, uri)?.name ?: uri.toString()
         viewModel.addFolder(uri, displayName)
+    }
+
+    BackHandler(enabled = route != FolderListRoute.ListRoute) {
+        route = when (val currentRoute = route) {
+            is FolderListRoute.Fullscreen -> FolderListRoute.Preview(currentRoute.folder)
+            else -> FolderListRoute.ListRoute
+        }
+    }
+
+    when (val currentRoute = route) {
+        is FolderListRoute.Preview -> {
+            ImagePreviewScreen(
+                folder = currentRoute.folder,
+                onBack = { route = FolderListRoute.ListRoute },
+                onImageClick = { images, index ->
+                    route = FolderListRoute.Fullscreen(currentRoute.folder, images, index)
+                },
+                modifier = modifier,
+            )
+            return
+        }
+        is FolderListRoute.Fullscreen -> {
+            FullscreenImageScreen(
+                images = currentRoute.images,
+                initialIndex = currentRoute.initialIndex,
+                onDismiss = { route = FolderListRoute.Preview(currentRoute.folder) },
+            )
+            return
+        }
+        FolderListRoute.ListRoute -> {}
     }
 
     Box(
@@ -151,6 +193,7 @@ fun FolderListScreen(
                         onSetSchedule = { days, startMinute, endMinute ->
                             viewModel.setSchedule(Uri.parse(folder.uri), days, startMinute, endMinute)
                         },
+                        onClick = { route = FolderListRoute.Preview(folder) },
                     )
                 }
             }
