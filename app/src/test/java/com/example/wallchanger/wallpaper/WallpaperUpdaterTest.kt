@@ -24,7 +24,7 @@ private class FakeImageSource(private val imagesByFolder: Map<String, List<Uri>>
     override fun listImages(folderUri: Uri): List<Uri> =
         imagesByFolder[folderUri.toString()].orEmpty()
 
-    override fun pickRandomImage(folderUri: Uri): Uri? =
+    override suspend fun pickRandomImage(folderUri: Uri): Uri? =
         listImages(folderUri).let { if (it.isEmpty()) null else it.random() }
 }
 

@@ -4,14 +4,27 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [WatchedFolder::class], version = 2, exportSchema = false)
+@Database(entities = [WatchedFolder::class, FolderImageCache::class], version = 3, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun folderDao(): FolderDao
+    abstract fun folderImageCacheDao(): FolderImageCacheDao
 
     companion object {
         @Volatile
         private var instance: AppDatabase? = null
+
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `folder_image_cache` (" +
+                        "`folderUri` TEXT NOT NULL, `imageUris` TEXT NOT NULL, " +
+                        "`cachedAtMs` INTEGER NOT NULL, PRIMARY KEY(`folderUri`))",
+                )
+            }
+        }
 
         fun getInstance(context: Context): AppDatabase =
             instance ?: synchronized(this) {
@@ -19,7 +32,9 @@ abstract class AppDatabase : RoomDatabase() {
                     context.applicationContext,
                     AppDatabase::class.java,
                     "wallchanger.db",
-                ).fallbackToDestructiveMigration().build().also { instance = it }
+                ).addMigrations(MIGRATION_2_3)
+                    .fallbackToDestructiveMigration()
+                    .build().also { instance = it }
             }
     }
 }

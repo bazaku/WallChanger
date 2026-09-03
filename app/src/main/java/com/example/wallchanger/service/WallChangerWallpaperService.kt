@@ -41,7 +41,10 @@ class WallChangerWallpaperService : WallpaperService() {
                 AppDatabase.getInstance(this@WallChangerWallpaperService).folderDao(),
                 AndroidUriPermissionManager(this@WallChangerWallpaperService),
             ),
-            imageSource = DocumentFileImageSource(this@WallChangerWallpaperService),
+            imageSource = DocumentFileImageSource(
+                this@WallChangerWallpaperService,
+                AppDatabase.getInstance(this@WallChangerWallpaperService).folderImageCacheDao(),
+            ),
         )
 
         private var currentBitmap: Bitmap? = null

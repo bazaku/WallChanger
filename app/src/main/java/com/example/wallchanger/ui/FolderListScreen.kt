@@ -62,6 +62,7 @@ import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import coil.compose.AsyncImage
+import com.example.wallchanger.data.AppDatabase
 import com.example.wallchanger.data.WatchedFolder
 import com.example.wallchanger.service.WallChangerWallpaperService
 import com.example.wallchanger.wallpaper.DocumentFileImageSource
@@ -230,7 +231,8 @@ private fun FolderRow(
     val context = LocalContext.current
     val previewImageUri by produceState<android.net.Uri?>(initialValue = null, folder.uri) {
         value = withContext(Dispatchers.IO) {
-            DocumentFileImageSource(context).listImages(Uri.parse(folder.uri)).lastOrNull()
+            DocumentFileImageSource(context, AppDatabase.getInstance(context).folderImageCacheDao())
+                .listImages(Uri.parse(folder.uri)).lastOrNull()
         }
     }
     var showActionsDialog by remember { mutableStateOf(false) }

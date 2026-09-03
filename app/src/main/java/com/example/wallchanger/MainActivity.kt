@@ -29,7 +29,7 @@ class MainActivity : ComponentActivity() {
         val lastWallpaperStore = LastWallpaperStore(this)
         val wallpaperUpdater = WallpaperUpdater(
             folderProvider = repository,
-            imageSource = DocumentFileImageSource(this),
+            imageSource = DocumentFileImageSource(this, AppDatabase.getInstance(this).folderImageCacheDao()),
         )
         val viewModel = FolderListViewModel(
             repository = repository,
