@@ -7,7 +7,10 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import android.content.ActivityNotFoundException
+import android.util.Log
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -66,6 +69,18 @@ import com.example.wallchanger.wallpaper.LastWallpaperStore
 import com.example.wallchanger.wallpaper.isWallChangerLiveWallpaperActive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+
+private fun openFolderInExternalApp(context: android.content.Context, treeUri: Uri) {
+    val intent = Intent(Intent.ACTION_VIEW).apply {
+        setDataAndType(treeUri, "vnd.android.document/directory")
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    try {
+        context.startActivity(intent)
+    } catch (e: ActivityNotFoundException) {
+        Toast.makeText(context, "No app to open this folder", Toast.LENGTH_SHORT).show()
+    }
+}
 
 private fun existingWallpaperUri(context: android.content.Context, store: LastWallpaperStore): Uri? {
     val uri = store.get() ?: return null
@@ -226,7 +241,8 @@ private fun FolderRow(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp)
-            .clip(MaterialTheme.shapes.medium),
+            .clip(MaterialTheme.shapes.medium)
+            .clickable { openFolderInExternalApp(context, Uri.parse(folder.uri)) },
     ) {
         AsyncImage(
             model = previewImageUri,
