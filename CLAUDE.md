@@ -10,7 +10,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project status
 
-Fresh Android Studio "Empty Activity" (Compose) template, package `com.example.wallchanger`. No custom features implemented yet — `MainActivity.kt` still contains the generated `Greeting` composable.
+Wallpaper-changer app, package `com.example.wallchanger`. Watches user-picked folders (SAF), caches image lists in Room (12h TTL, stale-while-revalidate), and sets wallpaper (static or live) from a random pick on a schedule.
 
 ## Commands
 
@@ -48,6 +48,10 @@ Lint:
 
 - Single-module app (`:app`); no other Gradle modules.
 - UI is 100% Jetpack Compose — no XML layouts, no Fragments/Views. `MainActivity` is the sole `ComponentActivity` and hosts all composables via `setContent`.
+- `data/` — Room persistence: `AppDatabase`, `WatchedFolder`/`FolderDao` (watched folders + schedule), `FolderImageCache`/`FolderImageCacheDao` (cached per-folder image URI lists with TTL), `FolderRepository` (combines DAO + `UriPermissionManager` for SAF grants), `UriPermissionManager`/`AndroidUriPermissionManager`.
+- `wallpaper/` — `ImageSource`/`DocumentFileImageSource` (lists images under a SAF tree, stream/cache-aware), `RandomPick` (streaming random selection, no full-list materialization), `WallpaperUpdater` (picks an image and applies it), `BitmapCropUtil` (crop/scale to screen), `LastWallpaperStore` (remembers last-applied wallpaper), `LiveWallpaperStatus` (`isWallChangerLiveWallpaperActive`).
+- `service/WallChangerWallpaperService.kt` — `WallpaperService` implementation for the live-wallpaper mode, declared in the manifest with `BIND_WALLPAPER` permission.
+- `ui/` — `FolderListScreen` (top-level screen) composed of `FolderRow` (per-folder item) and `ScheduleDialog` (schedule picker); `FolderListViewModel` wires `FolderRepository` + `WallpaperUpdater` + `LastWallpaperStore` to the screen.
 - `ui/theme/` holds the Compose Material3 theme (`Color.kt`, `Theme.kt`, `Type.kt`) wired through `WallChangerTheme`.
 - Dependency versions are centralized in `gradle/libs.versions.toml` (version catalog) and referenced from `app/build.gradle.kts` via `libs.*` aliases — add/bump dependencies there, not as inline coordinates.
 - `minSdk 26`, `targetSdk`/`compileSdk 37`, Kotlin 2.2.10, AGP 9.3.2.
