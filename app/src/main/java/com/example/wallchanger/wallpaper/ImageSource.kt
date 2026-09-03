@@ -2,7 +2,7 @@ package com.example.wallchanger.wallpaper
 
 import android.content.Context
 import android.net.Uri
-import androidx.documentfile.provider.DocumentFile
+import android.provider.DocumentsContract
 
 interface ImageSource {
     fun listImages(folderUri: Uri): List<Uri>
@@ -10,9 +10,24 @@ interface ImageSource {
 
 class DocumentFileImageSource(private val context: Context) : ImageSource {
     override fun listImages(folderUri: Uri): List<Uri> {
-        val folder = DocumentFile.fromTreeUri(context, folderUri) ?: return emptyList()
-        return folder.listFiles()
-            .filter { it.isFile && (it.type?.startsWith("image/") == true) }
-            .map { it.uri }
+        val docId = DocumentsContract.getTreeDocumentId(folderUri)
+        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(folderUri, docId)
+        val result = mutableListOf<Uri>()
+        context.contentResolver.query(
+            childrenUri,
+            arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_MIME_TYPE),
+            null, null, null,
+        )?.use { cursor ->
+            val idIndex = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+            val mimeIndex = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
+            while (cursor.moveToNext()) {
+                val mimeType = cursor.getString(mimeIndex)
+                if (mimeType?.startsWith("image/") == true) {
+                    val childId = cursor.getString(idIndex)
+                    result.add(DocumentsContract.buildDocumentUriUsingTree(folderUri, childId))
+                }
+            }
+        }
+        return result
     }
 }
