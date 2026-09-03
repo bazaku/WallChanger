@@ -6,13 +6,31 @@ import android.provider.DocumentsContract
 
 interface ImageSource {
     fun listImages(folderUri: Uri): List<Uri>
+    fun pickRandomImage(folderUri: Uri): Uri?
 }
 
 class DocumentFileImageSource(private val context: Context) : ImageSource {
     override fun listImages(folderUri: Uri): List<Uri> {
+        val result = mutableListOf<Uri>()
+        forEachImage(folderUri) { result.add(it) }
+        return result
+    }
+
+    override fun pickRandomImage(folderUri: Uri): Uri? {
+        var picked: Uri? = null
+        var count = 0
+        forEachImage(folderUri) { uri ->
+            count++
+            if (java.util.concurrent.ThreadLocalRandom.current().nextInt(count) == 0) {
+                picked = uri
+            }
+        }
+        return picked
+    }
+
+    private inline fun forEachImage(folderUri: Uri, action: (Uri) -> Unit) {
         val docId = DocumentsContract.getTreeDocumentId(folderUri)
         val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(folderUri, docId)
-        val result = mutableListOf<Uri>()
         context.contentResolver.query(
             childrenUri,
             arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_MIME_TYPE),
@@ -24,10 +42,9 @@ class DocumentFileImageSource(private val context: Context) : ImageSource {
                 val mimeType = cursor.getString(mimeIndex)
                 if (mimeType?.startsWith("image/") == true) {
                     val childId = cursor.getString(idIndex)
-                    result.add(DocumentsContract.buildDocumentUriUsingTree(folderUri, childId))
+                    action(DocumentsContract.buildDocumentUriUsingTree(folderUri, childId))
                 }
             }
         }
-        return result
     }
 }

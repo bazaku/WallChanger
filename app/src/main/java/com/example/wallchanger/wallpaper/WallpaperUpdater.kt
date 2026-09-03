@@ -11,6 +11,6 @@ class WallpaperUpdater(
 ) {
     suspend fun pickNext(): Uri? = withContext(Dispatchers.IO) {
         val folder = pickRandom(folderProvider.getEligibleFolders()) ?: return@withContext null
-        pickRandom(imageSource.listImages(Uri.parse(folder.uri)))
+        imageSource.pickRandomImage(Uri.parse(folder.uri))
     }
 }

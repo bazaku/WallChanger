@@ -23,6 +23,9 @@ private class FakeFolderProvider(private val enabled: List<WatchedFolder>) : Fol
 private class FakeImageSource(private val imagesByFolder: Map<String, List<Uri>>) : ImageSource {
     override fun listImages(folderUri: Uri): List<Uri> =
         imagesByFolder[folderUri.toString()].orEmpty()
+
+    override fun pickRandomImage(folderUri: Uri): Uri? =
+        listImages(folderUri).let { if (it.isEmpty()) null else it.random() }
 }
 
 @RunWith(RobolectricTestRunner::class)
