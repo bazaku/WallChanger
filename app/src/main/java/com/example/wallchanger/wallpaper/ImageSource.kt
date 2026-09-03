@@ -13,6 +13,7 @@ import java.util.concurrent.ThreadLocalRandom
 
 interface ImageSource {
     fun listImages(folderUri: Uri): List<Uri>
+    suspend fun getCachedImages(folderUri: Uri): List<Uri>
     suspend fun pickRandomImage(folderUri: Uri): Uri?
 }
 
@@ -32,9 +33,9 @@ class DocumentFileImageSource(
         return result
     }
 
-    override suspend fun pickRandomImage(folderUri: Uri): Uri? {
+    override suspend fun getCachedImages(folderUri: Uri): List<Uri> {
         val cached = cacheDao.get(folderUri.toString())
-        val images = if (cached != null) {
+        return if (cached != null) {
             if (System.currentTimeMillis() - cached.cachedAtMs >= CACHE_TTL_MS) {
                 backgroundScope.launch { refreshCache(folderUri) }
             }
@@ -42,6 +43,10 @@ class DocumentFileImageSource(
         } else {
             refreshCache(folderUri)
         }
+    }
+
+    override suspend fun pickRandomImage(folderUri: Uri): Uri? {
+        val images = getCachedImages(folderUri)
         return if (images.isEmpty()) null else images[ThreadLocalRandom.current().nextInt(images.size)]
     }
 

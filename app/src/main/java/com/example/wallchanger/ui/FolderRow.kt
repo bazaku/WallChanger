@@ -68,7 +68,7 @@ fun FolderRow(
     val previewImageUri by produceState<Uri?>(initialValue = null, folder.uri) {
         value = withContext(Dispatchers.IO) {
             DocumentFileImageSource(context, AppDatabase.getInstance(context).folderImageCacheDao())
-                .listImages(Uri.parse(folder.uri)).lastOrNull()
+                .getCachedImages(Uri.parse(folder.uri)).lastOrNull()
         }
     }
     var showActionsDialog by remember { mutableStateOf(false) }
