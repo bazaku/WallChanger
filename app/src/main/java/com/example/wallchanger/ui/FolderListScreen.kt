@@ -124,6 +124,9 @@ fun FolderListScreen(
                 onImageClick = { images, index ->
                     route = FolderListRoute.Fullscreen(currentRoute.folder, images, index)
                 },
+                onSetSchedule = { days, startMinute, endMinute ->
+                    viewModel.setSchedule(Uri.parse(currentRoute.folder.uri), days, startMinute, endMinute)
+                },
                 modifier = modifier,
             )
             return
@@ -190,9 +193,6 @@ fun FolderListScreen(
                         folder = folder,
                         onToggle = { enabled -> viewModel.setEnabled(Uri.parse(folder.uri), enabled) },
                         onRemove = { viewModel.removeFolder(Uri.parse(folder.uri)) },
-                        onSetSchedule = { days, startMinute, endMinute ->
-                            viewModel.setSchedule(Uri.parse(folder.uri), days, startMinute, endMinute)
-                        },
                         onClick = { route = FolderListRoute.Preview(folder) },
                     )
                 }

@@ -47,7 +47,6 @@ fun FolderRow(
     folder: WatchedFolder,
     onToggle: (Boolean) -> Unit,
     onRemove: () -> Unit,
-    onSetSchedule: (Set<DayOfWeek>, Int, Int) -> Unit,
     onClick: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -59,7 +58,6 @@ fun FolderRow(
     }
     var showActionsDialog by remember { mutableStateOf(false) }
     var showRemoveDialog by remember { mutableStateOf(false) }
-    var showScheduleDialog by remember { mutableStateOf(false) }
 
     Box(
         modifier = Modifier
@@ -108,12 +106,6 @@ fun FolderRow(
                 Column {
                     TextButton(onClick = {
                         showActionsDialog = false
-                        showScheduleDialog = true
-                    }) {
-                        Text("Schedule")
-                    }
-                    TextButton(onClick = {
-                        showActionsDialog = false
                         showRemoveDialog = true
                     }) {
                         Text("Remove")
@@ -145,17 +137,6 @@ fun FolderRow(
                 Button(onClick = { showRemoveDialog = false }) {
                     Text("Cancel")
                 }
-            },
-        )
-    }
-
-    if (showScheduleDialog) {
-        ScheduleDialog(
-            folder = folder,
-            onDismiss = { showScheduleDialog = false },
-            onSave = { days, startMinute, endMinute ->
-                showScheduleDialog = false
-                onSetSchedule(days, startMinute, endMinute)
             },
         )
     }

@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -19,7 +20,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -29,6 +33,7 @@ import coil.compose.AsyncImage
 import com.example.wallchanger.data.AppDatabase
 import com.example.wallchanger.data.WatchedFolder
 import com.example.wallchanger.wallpaper.DocumentFileImageSource
+import java.time.DayOfWeek
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -38,6 +43,7 @@ fun ImagePreviewScreen(
     folder: WatchedFolder,
     onBack: () -> Unit,
     onImageClick: (images: List<Uri>, index: Int) -> Unit,
+    onSetSchedule: (Set<DayOfWeek>, Int, Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -49,6 +55,8 @@ fun ImagePreviewScreen(
         }
     }
 
+    var showScheduleDialog by remember { mutableStateOf(false) }
+
     Scaffold(
         modifier = modifier,
         topBar = {
@@ -57,6 +65,11 @@ fun ImagePreviewScreen(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { showScheduleDialog = true }) {
+                        Icon(Icons.Filled.DateRange, contentDescription = "Schedule")
                     }
                 },
             )
@@ -79,5 +92,16 @@ fun ImagePreviewScreen(
                 )
             }
         }
+    }
+
+    if (showScheduleDialog) {
+        ScheduleDialog(
+            folder = folder,
+            onDismiss = { showScheduleDialog = false },
+            onSave = { days, startMinute, endMinute ->
+                showScheduleDialog = false
+                onSetSchedule(days, startMinute, endMinute)
+            },
+        )
     }
 }

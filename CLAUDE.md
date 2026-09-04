@@ -28,6 +28,14 @@ Wallpaper-changer app, package `com.example.wallchanger`. Watches user-picked fo
 
 ## Commands
 
+Sandboxed agent shells: always export these before any `./gradlew` invocation,
+otherwise the wrapper re-downloads Gradle every run (sandbox can only write
+inside the workspace; `.gradle` is gitignored):
+```
+export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
+export GRADLE_USER_HOME="$PWD/.gradle/home"
+```
+
 Build:
 ```
 ./gradlew build
