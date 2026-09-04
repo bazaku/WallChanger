@@ -45,6 +45,7 @@ fun ImagePreviewScreen(
         value = withContext(Dispatchers.IO) {
             DocumentFileImageSource(context, AppDatabase.getInstance(context).folderImageCacheDao())
                 .getCachedImages(Uri.parse(folder.uri))
+                .sortedByDescending { it.toString() }
         }
     }
 
