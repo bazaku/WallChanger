@@ -10,6 +10,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.service.wallpaper.WallpaperService
@@ -99,6 +100,8 @@ class WallChangerWallpaperService : WallpaperService() {
         }
 
         private fun updateColors(bitmap: Bitmap) {
+            // WallpaperColors arrived in API 27; below that the system just gets no color hint.
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1) return
             currentColors = WallpaperColors.fromBitmap(bitmap)
             notifyColorsChanged()
         }
