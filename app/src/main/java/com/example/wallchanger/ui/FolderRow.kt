@@ -8,30 +8,32 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxDefaults
+import androidx.compose.material3.SwipeToDismissBoxState
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.wallchanger.data.AppDatabase
@@ -56,89 +58,81 @@ fun FolderRow(
                 .getCachedImages(Uri.parse(folder.uri)).lastOrNull()
         }
     }
-    var showActionsDialog by remember { mutableStateOf(false) }
-    var showRemoveDialog by remember { mutableStateOf(false) }
+    // Not rememberSwipeToDismissBoxState: it saves the dismissed value under the LazyColumn item
+    // key, so an undone row would return anchored off-screen with its gestures disabled.
+    val positionalThreshold = SwipeToDismissBoxDefaults.positionalThreshold
+    val dismissState = remember {
+        SwipeToDismissBoxState(SwipeToDismissBoxValue.Settled, positionalThreshold)
+    }
 
-    Box(
+    SwipeToDismissBox(
+        state = dismissState,
+        enableDismissFromStartToEnd = false,
+        onDismiss = { value ->
+            if (value == SwipeToDismissBoxValue.EndToStart) onRemove()
+        },
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp)
-            .clip(MaterialTheme.shapes.medium)
-            .clickable(onClick = onClick),
+            .clip(MaterialTheme.shapes.medium),
+        backgroundContent = {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.errorContainer)
+                    .padding(horizontal = 16.dp),
+                contentAlignment = Alignment.CenterEnd,
+            ) {
+                Icon(
+                    Icons.Filled.Delete,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onErrorContainer,
+                )
+            }
+        },
     ) {
-        AsyncImage(
-            model = previewImageUri,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.matchParentSize(),
-        )
-        Row(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(Color.Black.copy(alpha = 0.35f))
-                .padding(horizontal = 8.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.padding(end = 8.dp)) {
-                Text(folder.displayName, color = Color.White)
-                scheduleSummary(folder)?.let { summary ->
-                    Text(
-                        summary,
-                        color = Color.White.copy(alpha = 0.8f),
-                        style = MaterialTheme.typography.bodySmall,
+                .clickable(onClick = onClick)
+                // The swipe gesture is unreachable for accessibility services, so expose removal as an action.
+                .semantics {
+                    customActions = listOf(
+                        CustomAccessibilityAction("Remove folder") {
+                            onRemove()
+                            true
+                        },
                     )
-                }
-            }
-            Spacer(modifier = Modifier.weight(1f))
-            Switch(checked = folder.enabled, onCheckedChange = onToggle)
-            IconButton(onClick = { showActionsDialog = true }) {
-                Icon(Icons.Filled.MoreVert, contentDescription = "Folder actions", tint = Color.White)
-            }
-        }
-    }
-
-    if (showActionsDialog) {
-        AlertDialog(
-            onDismissRequest = { showActionsDialog = false },
-            title = { Text(folder.displayName) },
-            text = {
-                Column {
-                    TextButton(onClick = {
-                        showActionsDialog = false
-                        showRemoveDialog = true
-                    }) {
-                        Text("Remove")
+                },
+        ) {
+            AsyncImage(
+                model = previewImageUri,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize(),
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color.Black.copy(alpha = 0.35f))
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.padding(end = 8.dp)) {
+                    Text(folder.displayName, color = Color.White)
+                    scheduleSummary(folder)?.let { summary ->
+                        Text(
+                            summary,
+                            color = Color.White.copy(alpha = 0.8f),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
                     }
                 }
-            },
-            confirmButton = {
-                Button(onClick = { showActionsDialog = false }) {
-                    Text("Close")
-                }
-            },
-        )
-    }
-
-    if (showRemoveDialog) {
-        AlertDialog(
-            onDismissRequest = { showRemoveDialog = false },
-            title = { Text("Remove folder") },
-            text = { Text("Remove \"${folder.displayName}\" from watched folders?") },
-            confirmButton = {
-                Button(onClick = {
-                    showRemoveDialog = false
-                    onRemove()
-                }) {
-                    Text("Remove")
-                }
-            },
-            dismissButton = {
-                Button(onClick = { showRemoveDialog = false }) {
-                    Text("Cancel")
-                }
-            },
-        )
+                Spacer(modifier = Modifier.weight(1f))
+                Switch(checked = folder.enabled, onCheckedChange = onToggle)
+            }
+        }
     }
 }
 

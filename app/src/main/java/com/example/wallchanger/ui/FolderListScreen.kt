@@ -27,14 +27,20 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -46,9 +52,16 @@ import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import coil.compose.AsyncImage
+import com.example.wallchanger.data.WatchedFolder
 import com.example.wallchanger.service.WallChangerWallpaperService
 import com.example.wallchanger.wallpaper.LastWallpaperStore
 import com.example.wallchanger.wallpaper.isWallChangerLiveWallpaperActive
+import kotlinx.coroutines.launch
+
+internal fun visibleFolders(
+    folders: List<WatchedFolder>,
+    pendingRemoval: Set<String>,
+): List<WatchedFolder> = folders.filterNot { it.uri in pendingRemoval }.sortedBy { it.displayName }
 
 private fun existingWallpaperUri(context: android.content.Context, store: LastWallpaperStore): Uri? {
     val uri = store.get() ?: return null
@@ -82,6 +95,14 @@ fun FolderListScreen(
     var showEnableDialog by remember { mutableStateOf(false) }
     var backgroundUri by remember { mutableStateOf(existingWallpaperUri(context, lastWallpaperStore)) }
     var route by remember { mutableStateOf<FolderListRoute>(FolderListRoute.ListRoute) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
+    // Folders swiped away but not yet committed; the removal lands only when the undo snackbar expires.
+    var pendingRemoval by remember { mutableStateOf(emptySet<String>()) }
+
+    LaunchedEffect(folders) {
+        pendingRemoval = pendingRemoval.filterTo(mutableSetOf()) { uri -> folders.any { it.uri == uri } }
+    }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -158,6 +179,7 @@ fun FolderListScreen(
         Scaffold(
         modifier = Modifier.fillMaxSize(),
         containerColor = Color.Transparent,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text("Wall Changer") },
@@ -188,11 +210,28 @@ fun FolderListScreen(
             }
             Spacer(modifier = Modifier.height(8.dp))
             LazyColumn {
-                items(folders.sortedBy { it.displayName }, key = { it.uri }) { folder ->
+                items(visibleFolders(folders, pendingRemoval), key = { it.uri }) { folder ->
                     FolderRow(
                         folder = folder,
                         onToggle = { enabled -> viewModel.setEnabled(Uri.parse(folder.uri), enabled) },
-                        onRemove = { viewModel.removeFolder(Uri.parse(folder.uri)) },
+                        onRemove = {
+                            // SwipeToDismissBox can re-fire onDismiss before the row is disposed.
+                            if (folder.uri !in pendingRemoval) {
+                                pendingRemoval = pendingRemoval + folder.uri
+                                coroutineScope.launch {
+                                    val result = snackbarHostState.showSnackbar(
+                                        message = "Removed \"${folder.displayName}\"",
+                                        actionLabel = "Undo",
+                                        duration = SnackbarDuration.Short,
+                                    )
+                                    if (result == SnackbarResult.ActionPerformed) {
+                                        pendingRemoval = pendingRemoval - folder.uri
+                                    } else {
+                                        viewModel.removeFolder(Uri.parse(folder.uri))
+                                    }
+                                }
+                            }
+                        },
                         onClick = { route = FolderListRoute.Preview(folder) },
                     )
                 }
