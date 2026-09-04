@@ -1,5 +1,6 @@
 package com.example.wallchanger.service
 
+import android.app.WallpaperColors
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -48,6 +49,7 @@ class WallChangerWallpaperService : WallpaperService() {
         )
 
         private var currentBitmap: Bitmap? = null
+        private var currentColors: WallpaperColors? = null
         private var rotateRequestListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
         private var receiverRegistered = false
 
@@ -92,6 +94,15 @@ class WallChangerWallpaperService : WallpaperService() {
             super.onDestroy()
         }
 
+        override fun onComputeColors(): WallpaperColors? {
+            return currentColors ?: super.onComputeColors()
+        }
+
+        private fun updateColors(bitmap: Bitmap) {
+            currentColors = WallpaperColors.fromBitmap(bitmap)
+            notifyColorsChanged()
+        }
+
         private fun drawExisting(uri: Uri) {
             scope.launch {
                 val frame = surfaceHolder.surfaceFrame
@@ -105,6 +116,7 @@ class WallChangerWallpaperService : WallpaperService() {
                     )
                 } ?: return@launch
                 currentBitmap = bitmap
+                updateColors(bitmap)
                 drawStatic(bitmap)
             }
         }
@@ -126,6 +138,7 @@ class WallChangerWallpaperService : WallpaperService() {
 
                 crossfade(currentBitmap, nextBitmap)
                 currentBitmap = nextBitmap
+                updateColors(nextBitmap)
             }
         }
 
