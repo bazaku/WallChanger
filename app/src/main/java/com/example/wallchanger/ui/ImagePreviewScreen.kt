@@ -31,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
@@ -42,6 +43,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+internal fun phoneAspectRatio(screenWidthDp: Int, screenHeightDp: Int): Float =
+    screenWidthDp.toFloat() / screenHeightDp
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ImagePreviewScreen(
@@ -52,6 +56,11 @@ fun ImagePreviewScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    val previewAspectRatio = phoneAspectRatio(
+        screenWidthDp = configuration.screenWidthDp,
+        screenHeightDp = configuration.screenHeightDp,
+    )
     val imageSource = remember(context) {
         DocumentFileImageSource(context, AppDatabase.getInstance(context).folderImageCacheDao())
     }
@@ -125,7 +134,7 @@ fun ImagePreviewScreen(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .padding(2.dp)
-                        .aspectRatio(1f)
+                        .aspectRatio(previewAspectRatio)
                         .background(Color.DarkGray)
                         .clickable { onImageClick(images, index) },
                 )
