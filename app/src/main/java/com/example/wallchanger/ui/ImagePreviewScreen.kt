@@ -6,12 +6,15 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -19,10 +22,11 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -35,6 +39,7 @@ import com.example.wallchanger.data.WatchedFolder
 import com.example.wallchanger.wallpaper.DocumentFileImageSource
 import java.time.DayOfWeek
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -47,15 +52,26 @@ fun ImagePreviewScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val images by produceState<List<Uri>>(initialValue = emptyList(), folder.uri) {
-        value = withContext(Dispatchers.IO) {
-            DocumentFileImageSource(context, AppDatabase.getInstance(context).folderImageCacheDao())
-                .getCachedImages(Uri.parse(folder.uri))
-                .sortedByDescending { it.toString() }
+    val imageSource = remember(context) {
+        DocumentFileImageSource(context, AppDatabase.getInstance(context).folderImageCacheDao())
+    }
+    val scope = rememberCoroutineScope()
+    var images by remember(folder.uri) { mutableStateOf<List<Uri>>(emptyList()) }
+    var reloading by remember(folder.uri) { mutableStateOf(false) }
+    var showScheduleDialog by remember { mutableStateOf(false) }
+
+    suspend fun loadImages(forceRebuild: Boolean): List<Uri> {
+        val uris = withContext(Dispatchers.IO) {
+            val folderUri = Uri.parse(folder.uri)
+            if (forceRebuild) imageSource.rebuildCache(folderUri)
+            else imageSource.getCachedImages(folderUri)
         }
+        return uris.sortedByDescending { it.toString() }
     }
 
-    var showScheduleDialog by remember { mutableStateOf(false) }
+    LaunchedEffect(folder.uri) {
+        images = loadImages(forceRebuild = false)
+    }
 
     Scaffold(
         modifier = modifier,
@@ -68,6 +84,29 @@ fun ImagePreviewScreen(
                     }
                 },
                 actions = {
+                    if (reloading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier
+                                .padding(horizontal = 12.dp)
+                                .size(24.dp),
+                            strokeWidth = 2.dp,
+                        )
+                    } else {
+                        IconButton(
+                            onClick = {
+                                scope.launch {
+                                    reloading = true
+                                    try {
+                                        images = loadImages(forceRebuild = true)
+                                    } finally {
+                                        reloading = false
+                                    }
+                                }
+                            },
+                        ) {
+                            Icon(Icons.Filled.Refresh, contentDescription = "Reload")
+                        }
+                    }
                     IconButton(onClick = { showScheduleDialog = true }) {
                         Icon(Icons.Filled.DateRange, contentDescription = "Schedule")
                     }

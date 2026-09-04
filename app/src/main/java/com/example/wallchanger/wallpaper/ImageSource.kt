@@ -50,6 +50,8 @@ class DocumentFileImageSource(
         return if (images.isEmpty()) null else images[ThreadLocalRandom.current().nextInt(images.size)]
     }
 
+    suspend fun rebuildCache(folderUri: Uri): List<Uri> = refreshCache(folderUri)
+
     private suspend fun refreshCache(folderUri: Uri): List<Uri> {
         val images = listImages(folderUri)
         cacheDao.put(FolderImageCache(folderUri.toString(), encode(images), System.currentTimeMillis()))
