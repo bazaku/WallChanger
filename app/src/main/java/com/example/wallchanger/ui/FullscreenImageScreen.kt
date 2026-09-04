@@ -33,7 +33,7 @@ fun FullscreenImageScreen(
             AsyncImage(
                 model = images[page],
                 contentDescription = null,
-                contentScale = ContentScale.Fit,
+                contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxSize()
                     .clickable { onDismiss() },
