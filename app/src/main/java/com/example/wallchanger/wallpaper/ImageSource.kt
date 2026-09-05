@@ -15,6 +15,7 @@ interface ImageSource {
     fun listImages(folderUri: Uri): List<Uri>
     suspend fun getCachedImages(folderUri: Uri): List<Uri>
     suspend fun pickRandomImage(folderUri: Uri): Uri?
+    suspend fun rebuildCache(folderUri: Uri): List<Uri>
 }
 
 class DocumentFileImageSource(
@@ -50,7 +51,7 @@ class DocumentFileImageSource(
         return if (images.isEmpty()) null else images[ThreadLocalRandom.current().nextInt(images.size)]
     }
 
-    suspend fun rebuildCache(folderUri: Uri): List<Uri> = refreshCache(folderUri)
+    override suspend fun rebuildCache(folderUri: Uri): List<Uri> = refreshCache(folderUri)
 
     private suspend fun refreshCache(folderUri: Uri): List<Uri> {
         val images = listImages(folderUri)

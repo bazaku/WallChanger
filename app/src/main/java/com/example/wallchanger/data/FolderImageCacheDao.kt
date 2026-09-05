@@ -12,4 +12,7 @@ interface FolderImageCacheDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun put(cache: FolderImageCache)
+
+    @Query("DELETE FROM folder_image_cache WHERE folderUri = :folderUri")
+    suspend fun delete(folderUri: String)
 }

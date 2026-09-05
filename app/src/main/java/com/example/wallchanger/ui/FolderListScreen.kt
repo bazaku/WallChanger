@@ -51,6 +51,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.example.wallchanger.data.WatchedFolder
+import com.example.wallchanger.data.regrantPrompt
 import com.example.wallchanger.service.WallChangerWallpaperService
 import com.example.wallchanger.wallpaper.LastWallpaperStore
 import com.example.wallchanger.wallpaper.isWallChangerLiveWallpaperActive
@@ -77,9 +78,35 @@ fun FolderListScreen(
 ) {
     val navController = rememberNavController()
     val folders by viewModel.folders.collectAsState()
+    val context = LocalContext.current
     // Route args must be primitives; the selected folder/images ride here instead.
     var pendingPreviewFolder by remember { mutableStateOf<WatchedFolder?>(null) }
     var pendingFullscreen by remember { mutableStateOf<Pair<List<Uri>, Int>?>(null) }
+    var pendingWriteFolder by remember { mutableStateOf<WatchedFolder?>(null) }
+    var writeGrantTick by remember { mutableStateOf(0) }
+    var writeGrantRequest by remember { mutableStateOf(0) }
+
+    val regrantLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree(),
+    ) { uri: Uri? ->
+        val expected = pendingWriteFolder
+        pendingWriteFolder = null
+        if (uri == null || expected == null) return@rememberLauncherForActivityResult
+        viewModel.replaceFolderUri(expected, uri) { matched ->
+            if (matched) {
+                writeGrantTick++
+            } else {
+                Toast.makeText(context, "That was not ${expected.displayName}.", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    LaunchedEffect(writeGrantRequest) {
+        if (writeGrantRequest == 0) return@LaunchedEffect
+        val folder = pendingWriteFolder ?: return@LaunchedEffect
+        Toast.makeText(context, regrantPrompt(folder.displayName), Toast.LENGTH_LONG).show()
+        regrantLauncher.launch(null)
+    }
 
     NavHost(
         navController = navController,
@@ -107,6 +134,7 @@ fun FolderListScreen(
             if (folder != null) {
                 ImagePreviewScreen(
                     folder = folder,
+                    folders = folders,
                     lastWallpaperStore = lastWallpaperStore,
                     onBack = { navController.popBackStack() },
                     onImageClick = { images, index ->
@@ -119,6 +147,11 @@ fun FolderListScreen(
                     onSetWeight = { weight ->
                         viewModel.setWeight(Uri.parse(folder.uri), weight)
                     },
+                    onNeedsWriteGrant = { folder ->
+                        pendingWriteFolder = folder
+                        writeGrantRequest++
+                    },
+                    writeGrantTick = writeGrantTick,
                     modifier = modifier,
                 )
             }

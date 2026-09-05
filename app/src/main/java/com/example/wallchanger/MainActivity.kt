@@ -25,6 +25,7 @@ class MainActivity : ComponentActivity() {
         val repository = FolderRepository(
             AppDatabase.getInstance(this).folderDao(),
             AndroidUriPermissionManager(this),
+            AppDatabase.getInstance(this).folderImageCacheDao(),
         )
         val lastWallpaperStore = LastWallpaperStore(this)
         val wallpaperUpdater = WallpaperUpdater(

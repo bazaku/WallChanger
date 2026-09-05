@@ -2,6 +2,8 @@ package com.example.wallchanger.ui
 
 import android.net.Uri
 import com.example.wallchanger.data.FolderDao
+import com.example.wallchanger.data.FolderImageCache
+import com.example.wallchanger.data.FolderImageCacheDao
 import com.example.wallchanger.data.FolderRepository
 import com.example.wallchanger.data.UriPermissionManager
 import com.example.wallchanger.data.WatchedFolder
@@ -58,6 +60,12 @@ private class NoOpPermissionManager : UriPermissionManager {
     override fun release(uri: Uri) = Unit
 }
 
+private class NoOpCacheDao : FolderImageCacheDao {
+    override suspend fun get(folderUri: String) = null
+    override suspend fun put(cache: FolderImageCache) = Unit
+    override suspend fun delete(folderUri: String) = Unit
+}
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class FolderListViewModelTest {
     private val dispatcher = StandardTestDispatcher()
@@ -80,7 +88,7 @@ class FolderListViewModelTest {
 
     @Test
     fun addFolder_appearsInFoldersState() = runTest {
-        val repository = FolderRepository(FakeFolderDao(), NoOpPermissionManager())
+        val repository = FolderRepository(FakeFolderDao(), NoOpPermissionManager(), NoOpCacheDao())
         val wallpaperUpdater = mock(WallpaperUpdater::class.java)
         val lastWallpaperStore = mock(LastWallpaperStore::class.java)
         val viewModel = FolderListViewModel(repository, wallpaperUpdater, lastWallpaperStore) { false }
@@ -94,7 +102,7 @@ class FolderListViewModelTest {
 
     @Test
     fun removeFolder_disappearsFromFoldersState() = runTest {
-        val repository = FolderRepository(FakeFolderDao(), NoOpPermissionManager())
+        val repository = FolderRepository(FakeFolderDao(), NoOpPermissionManager(), NoOpCacheDao())
         val wallpaperUpdater = mock(WallpaperUpdater::class.java)
         val lastWallpaperStore = mock(LastWallpaperStore::class.java)
         val viewModel = FolderListViewModel(repository, wallpaperUpdater, lastWallpaperStore) { false }
@@ -110,7 +118,7 @@ class FolderListViewModelTest {
 
     @Test
     fun setEnabled_updatesFolderState() = runTest {
-        val repository = FolderRepository(FakeFolderDao(), NoOpPermissionManager())
+        val repository = FolderRepository(FakeFolderDao(), NoOpPermissionManager(), NoOpCacheDao())
         val wallpaperUpdater = mock(WallpaperUpdater::class.java)
         val lastWallpaperStore = mock(LastWallpaperStore::class.java)
         val viewModel = FolderListViewModel(repository, wallpaperUpdater, lastWallpaperStore) { false }
@@ -126,7 +134,7 @@ class FolderListViewModelTest {
 
     @Test
     fun setWeight_updatesFolderState() = runTest {
-        val repository = FolderRepository(FakeFolderDao(), NoOpPermissionManager())
+        val repository = FolderRepository(FakeFolderDao(), NoOpPermissionManager(), NoOpCacheDao())
         val wallpaperUpdater = mock(WallpaperUpdater::class.java)
         val lastWallpaperStore = mock(LastWallpaperStore::class.java)
         val viewModel = FolderListViewModel(repository, wallpaperUpdater, lastWallpaperStore) { false }

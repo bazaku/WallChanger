@@ -9,18 +9,23 @@ interface UriPermissionManager {
     fun release(uri: Uri)
 }
 
-class AndroidUriPermissionManager(private val context: Context) : UriPermissionManager {
+internal const val PERSISTED_URI_FLAGS =
+    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+
+class AndroidUriPermissionManager(
+    private val context: Context,
+    private val takePersistable: (Uri, Int) -> Unit = { uri, flags ->
+        context.contentResolver.takePersistableUriPermission(uri, flags)
+    },
+    private val releasePersistable: (Uri, Int) -> Unit = { uri, flags ->
+        context.contentResolver.releasePersistableUriPermission(uri, flags)
+    },
+) : UriPermissionManager {
     override fun persist(uri: Uri) {
-        context.contentResolver.takePersistableUriPermission(
-            uri,
-            Intent.FLAG_GRANT_READ_URI_PERMISSION,
-        )
+        takePersistable(uri, PERSISTED_URI_FLAGS)
     }
 
     override fun release(uri: Uri) {
-        context.contentResolver.releasePersistableUriPermission(
-            uri,
-            Intent.FLAG_GRANT_READ_URI_PERMISSION,
-        )
+        releasePersistable(uri, PERSISTED_URI_FLAGS)
     }
 }

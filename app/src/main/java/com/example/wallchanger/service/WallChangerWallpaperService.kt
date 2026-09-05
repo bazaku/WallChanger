@@ -43,6 +43,7 @@ class WallChangerWallpaperService : WallpaperService() {
             folderProvider = FolderRepository(
                 AppDatabase.getInstance(this@WallChangerWallpaperService).folderDao(),
                 AndroidUriPermissionManager(this@WallChangerWallpaperService),
+                AppDatabase.getInstance(this@WallChangerWallpaperService).folderImageCacheDao(),
             ),
             imageSource = DocumentFileImageSource(
                 this@WallChangerWallpaperService,

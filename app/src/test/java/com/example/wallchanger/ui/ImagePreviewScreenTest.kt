@@ -8,4 +8,14 @@ class ImagePreviewScreenTest {
     fun phoneAspectRatioUsesCurrentDisplayDimensions() {
         assertEquals(0.45f, phoneAspectRatio(screenWidthDp = 360, screenHeightDp = 800), 0.001f)
     }
+
+    @Test
+    fun moveActionEnabled_falseWhenEmpty() {
+        assertEquals(false, moveActionEnabled(0))
+    }
+
+    @Test
+    fun moveActionEnabled_trueWhenSelectionNonEmpty() {
+        assertEquals(true, moveActionEnabled(2))
+    }
 }

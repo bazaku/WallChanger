@@ -5,10 +5,13 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.`when`
+import org.robolectric.RobolectricTestRunner
 
 private class FakeFolderDao : FolderDao {
     val folders = MutableStateFlow<List<WatchedFolder>>(emptyList())
@@ -62,6 +65,21 @@ private class FakeUriPermissionManager : UriPermissionManager {
     }
 }
 
+private class FakeFolderImageCacheDao : FolderImageCacheDao {
+    val store = mutableMapOf<String, FolderImageCache>()
+
+    override suspend fun get(folderUri: String): FolderImageCache? = store[folderUri]
+
+    override suspend fun put(cache: FolderImageCache) {
+        store[cache.folderUri] = cache
+    }
+
+    override suspend fun delete(folderUri: String) {
+        store.remove(folderUri)
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
 class FolderRepositoryTest {
     private fun mockUri(value: String): Uri {
         val uri = mock(Uri::class.java)
@@ -73,7 +91,7 @@ class FolderRepositoryTest {
     fun addFolder_persistsPermissionAndInsertsRow() = runBlocking {
         val dao = FakeFolderDao()
         val permissions = FakeUriPermissionManager()
-        val repository = FolderRepository(dao, permissions)
+        val repository = FolderRepository(dao, permissions, FakeFolderImageCacheDao())
         val uri = mockUri("content://a")
 
         repository.addFolder(uri, "A")
@@ -87,7 +105,7 @@ class FolderRepositoryTest {
     fun removeFolder_releasesPermissionAndDeletesRow() = runBlocking {
         val dao = FakeFolderDao()
         val permissions = FakeUriPermissionManager()
-        val repository = FolderRepository(dao, permissions)
+        val repository = FolderRepository(dao, permissions, FakeFolderImageCacheDao())
         val uri = mockUri("content://a")
         repository.addFolder(uri, "A")
 
@@ -101,7 +119,7 @@ class FolderRepositoryTest {
     fun getEnabledFolders_delegatesToDao() = runBlocking {
         val dao = FakeFolderDao()
         val permissions = FakeUriPermissionManager()
-        val repository = FolderRepository(dao, permissions)
+        val repository = FolderRepository(dao, permissions, FakeFolderImageCacheDao())
         repository.addFolder(mockUri("content://a"), "A")
         repository.setEnabled(mockUri("content://a"), false)
 
@@ -113,7 +131,7 @@ class FolderRepositoryTest {
     @Test
     fun setWeight_updatesFolderWeight() = runBlocking {
         val dao = FakeFolderDao()
-        val repository = FolderRepository(dao, FakeUriPermissionManager())
+        val repository = FolderRepository(dao, FakeUriPermissionManager(), FakeFolderImageCacheDao())
         val uri = mockUri("content://a")
         repository.addFolder(uri, "A")
 
@@ -125,12 +143,52 @@ class FolderRepositoryTest {
     @Test
     fun setWeight_clampsBelowOneToOne() = runBlocking {
         val dao = FakeFolderDao()
-        val repository = FolderRepository(dao, FakeUriPermissionManager())
+        val repository = FolderRepository(dao, FakeUriPermissionManager(), FakeFolderImageCacheDao())
         val uri = mockUri("content://a")
         repository.addFolder(uri, "A")
 
         repository.setWeight(uri, 0)
 
         assertEquals(1, dao.getEnabled()[0].weight)
+    }
+
+    @Test
+    fun replaceFolderUri_mismatch_doesNotChangeWatchedSet() = runBlocking {
+        val dao = FakeFolderDao()
+        val cache = FakeFolderImageCacheDao()
+        val permissions = FakeUriPermissionManager()
+        val repository = FolderRepository(dao, permissions, cache)
+        val old = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3APics")
+        repository.addFolder(old, "Pics")
+        val picked = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3AOther")
+
+        val matched = repository.replaceFolderUri(
+            WatchedFolder(uri = old.toString(), displayName = "Pics", enabled = true),
+            picked,
+        )
+
+        assertFalse(matched)
+        assertEquals(1, dao.folders.value.size)
+        assertEquals(old.toString(), dao.folders.value[0].uri)
+        assertTrue(permissions.released.contains(picked))
+    }
+
+    @Test
+    fun replaceFolderUri_sameUri_returnsTrueAndKeepsRow() = runBlocking {
+        val dao = FakeFolderDao()
+        val cache = FakeFolderImageCacheDao()
+        val permissions = FakeUriPermissionManager()
+        val repository = FolderRepository(dao, permissions, cache)
+        val uri = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3APics")
+        repository.addFolder(uri, "Pics")
+        repository.setEnabled(uri, false)
+        repository.setWeight(uri, 5)
+
+        val matched = repository.replaceFolderUri(dao.folders.value.single(), uri)
+
+        assertTrue(matched)
+        assertEquals(1, dao.folders.value.size)
+        assertEquals(false, dao.folders.value[0].enabled)
+        assertEquals(5, dao.folders.value[0].weight)
     }
 }

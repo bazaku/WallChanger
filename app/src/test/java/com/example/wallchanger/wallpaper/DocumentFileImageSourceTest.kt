@@ -19,6 +19,10 @@ private class FakeFolderImageCacheDao : FolderImageCacheDao {
     override suspend fun put(cache: FolderImageCache) {
         store[cache.folderUri] = cache
     }
+
+    override suspend fun delete(folderUri: String) {
+        store.remove(folderUri)
+    }
 }
 
 @RunWith(RobolectricTestRunner::class)

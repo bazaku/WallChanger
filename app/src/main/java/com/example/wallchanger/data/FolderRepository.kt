@@ -13,6 +13,7 @@ interface FolderProvider {
 class FolderRepository(
     private val dao: FolderDao,
     private val permissionManager: UriPermissionManager,
+    private val cacheDao: FolderImageCacheDao,
 ) : FolderProvider {
     override fun observeFolders(): Flow<List<WatchedFolder>> = dao.observeAll()
 
@@ -45,5 +46,23 @@ class FolderRepository(
 
     suspend fun setWeight(uri: Uri, weight: Int) {
         dao.setWeight(uri.toString(), clampFolderWeight(weight))
+    }
+
+    suspend fun replaceFolderUri(expected: WatchedFolder, picked: Uri): Boolean {
+        permissionManager.persist(picked)
+        if (!treeDocumentIdsMatch(Uri.parse(expected.uri), picked)) {
+            permissionManager.release(picked)
+            return false
+        }
+        if (picked.toString() == expected.uri) return true
+        dao.insert(expected.copy(uri = picked.toString()))
+        dao.delete(expected.uri)
+        val cached = cacheDao.get(expected.uri)
+        if (cached != null) {
+            cacheDao.put(cached.copy(folderUri = picked.toString()))
+            cacheDao.delete(expected.uri)
+        }
+        permissionManager.release(Uri.parse(expected.uri))
+        return true
     }
 }
