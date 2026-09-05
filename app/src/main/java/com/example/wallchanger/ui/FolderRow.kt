@@ -40,7 +40,9 @@ import com.example.wallchanger.data.AppDatabase
 import com.example.wallchanger.data.WatchedFolder
 import com.example.wallchanger.data.activeDays
 import com.example.wallchanger.wallpaper.DocumentFileImageSource
+import java.text.NumberFormat
 import java.time.DayOfWeek
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -52,12 +54,13 @@ fun FolderRow(
     onClick: () -> Unit,
 ) {
     val context = LocalContext.current
-    val previewImageUri by produceState<Uri?>(initialValue = null, folder.uri) {
+    val cachedImages by produceState(initialValue = emptyList<Uri>(), folder.uri) {
         value = withContext(Dispatchers.IO) {
             DocumentFileImageSource(context, AppDatabase.getInstance(context).folderImageCacheDao())
-                .getCachedImages(Uri.parse(folder.uri)).lastOrNull()
+                .getCachedImages(Uri.parse(folder.uri))
         }
     }
+    val previewImageUri = cachedImages.lastOrNull()
     // Not rememberSwipeToDismissBoxState: it saves the dismissed value under the LazyColumn item
     // key, so an undone row would return anchored off-screen with its gestures disabled.
     val positionalThreshold = SwipeToDismissBoxDefaults.positionalThreshold
@@ -120,7 +123,7 @@ fun FolderRow(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(modifier = Modifier.padding(end = 8.dp)) {
-                    Text(folder.displayName, color = Color.White)
+                    Text(folderRowTitle(folder, cachedImages.size), color = Color.White)
                     folderRowSubtitle(folder)?.let { subtitle ->
                         Text(
                             subtitle,
@@ -135,6 +138,12 @@ fun FolderRow(
         }
     }
 }
+
+internal fun formatImageCount(imageCount: Int, locale: Locale = Locale.getDefault()): String =
+    NumberFormat.getIntegerInstance(locale).format(imageCount)
+
+internal fun folderRowTitle(folder: WatchedFolder, imageCount: Int): String =
+    "${folder.displayName} (${formatImageCount(imageCount)})"
 
 internal fun folderWeightLabel(folder: WatchedFolder): String? =
     folder.weight.takeIf { it > 1 }?.let { "Weight $it" }

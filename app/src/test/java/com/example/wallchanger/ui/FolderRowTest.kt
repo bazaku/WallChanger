@@ -7,6 +7,19 @@ import org.junit.Test
 
 class FolderRowTest {
     @Test
+    fun folderRowTitle_includesImageCount() {
+        assertEquals(
+            "Vacation (${formatImageCount(99)})",
+            folderRowTitle(WatchedFolder(uri = "a", displayName = "Vacation"), 99),
+        )
+    }
+
+    @Test
+    fun formatImageCount_usesGroupingSeparators() {
+        assertEquals("1,234", formatImageCount(1234, java.util.Locale.US))
+    }
+
+    @Test
     fun folderWeightLabel_hiddenWhenDefault() {
         assertNull(folderWeightLabel(WatchedFolder(uri = "a", displayName = "A", weight = 1)))
     }

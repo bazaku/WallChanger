@@ -89,7 +89,7 @@ fun ImagePreviewScreen(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text(folder.displayName) },
+                title = { Text(folderRowTitle(folder, images.size)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.Filled.ArrowBack, contentDescription = "Back")
