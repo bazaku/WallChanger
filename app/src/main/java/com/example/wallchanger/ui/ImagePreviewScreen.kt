@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Refresh
@@ -106,13 +107,12 @@ fun ImagePreviewScreen(
     var showScheduleDialog by remember { mutableStateOf(false) }
     var showWeightDialog by remember { mutableStateOf(false) }
     var selected by remember(folder.uri) { mutableStateOf(emptySet<Uri>()) }
+    var selecting by remember(folder.uri) { mutableStateOf(false) }
     var showDestPicker by remember { mutableStateOf(false) }
     var pendingDest by remember { mutableStateOf<WatchedFolder?>(null) }
     var moving by remember { mutableStateOf(false) }
     var pendingRetry by remember { mutableStateOf<PendingMoveRetry?>(null) }
     var handledGrantTick by remember { mutableIntStateOf(0) }
-
-    val selecting = selected.isNotEmpty()
 
     suspend fun loadImages(forceRebuild: Boolean): List<Uri> {
         val uris = withContext(Dispatchers.IO) {
@@ -138,6 +138,7 @@ fun ImagePreviewScreen(
         }
         images = loadImages(forceRebuild = false)
         selected = emptySet()
+        selecting = false
         val needsWrite = result.items.filter { it.failReason == MoveFailReason.MISSING_WRITE }
         pendingRetry = if (needsWrite.isEmpty()) {
             null
@@ -174,6 +175,7 @@ fun ImagePreviewScreen(
 
     BackHandler(enabled = selecting) {
         selected = emptySet()
+        selecting = false
         showDestPicker = false
         pendingDest = null
     }
@@ -196,7 +198,12 @@ fun ImagePreviewScreen(
                     ),
                     navigationIcon = {
                         if (selecting) {
-                            IconButton(onClick = { selected = emptySet() }) {
+                            IconButton(
+                                onClick = {
+                                    selected = emptySet()
+                                    selecting = false
+                                },
+                            ) {
                                 Icon(Icons.Filled.Close, contentDescription = "Close")
                             }
                         } else {
@@ -268,10 +275,11 @@ fun ImagePreviewScreen(
                                     }
                                 },
                                 onLongClick = {
-                                    selected = if (selecting) {
-                                        if (isSelected) selected - uri else selected + uri
+                                    if (selecting) {
+                                        selected = if (isSelected) selected - uri else selected + uri
                                     } else {
-                                        setOf(uri)
+                                        selecting = true
+                                        selected = setOf(uri)
                                     }
                                 },
                             ),
@@ -287,6 +295,15 @@ fun ImagePreviewScreen(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .background(Color.Black.copy(alpha = 0.35f)),
+                            )
+                            Icon(
+                                imageVector = Icons.Filled.CheckCircle,
+                                contentDescription = "Selected",
+                                tint = Color.White,
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(6.dp)
+                                    .size(24.dp),
                             )
                         }
                     }
