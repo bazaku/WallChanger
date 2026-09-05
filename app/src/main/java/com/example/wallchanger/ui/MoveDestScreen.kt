@@ -13,6 +13,8 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -23,6 +25,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,11 +48,13 @@ import kotlinx.coroutines.withContext
 @Composable
 fun MoveDestScreen(
     dests: List<WatchedFolder>,
+    selectedCount: Int,
     lastWallpaperStore: LastWallpaperStore,
     onBack: () -> Unit,
     onDestSelected: (WatchedFolder) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var pendingConfirm by remember { mutableStateOf<WatchedFolder?>(null) }
     WallpaperBackdrop(lastWallpaperStore = lastWallpaperStore, modifier = modifier) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
@@ -73,11 +80,30 @@ fun MoveDestScreen(
                 items(dests, key = { it.uri }) { dest ->
                     MoveDestFolderCell(
                         folder = dest,
-                        onClick = { onDestSelected(dest) },
+                        onClick = { pendingConfirm = dest },
                     )
                 }
             }
         }
+    }
+
+    val dest = pendingConfirm
+    if (dest != null) {
+        AlertDialog(
+            onDismissRequest = { pendingConfirm = null },
+            title = { Text(confirmMoveTitle(selectedCount, dest.displayName)) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        pendingConfirm = null
+                        onDestSelected(dest)
+                    },
+                ) { Text("Move") }
+            },
+            dismissButton = {
+                Button(onClick = { pendingConfirm = null }) { Text("Cancel") }
+            },
+        )
     }
 }
 

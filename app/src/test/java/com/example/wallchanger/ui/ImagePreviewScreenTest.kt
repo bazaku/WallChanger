@@ -18,4 +18,9 @@ class ImagePreviewScreenTest {
     fun moveActionEnabled_trueWhenSelectionNonEmpty() {
         assertEquals(true, moveActionEnabled(2))
     }
+
+    @Test
+    fun confirmMoveTitle_includesCountAndDestName() {
+        assertEquals("Move 3 images to Cats?", confirmMoveTitle(3, "Cats"))
+    }
 }

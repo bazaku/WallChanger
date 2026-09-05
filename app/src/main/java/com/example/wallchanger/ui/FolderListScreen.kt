@@ -181,6 +181,7 @@ fun FolderListScreen(
             if (folder != null) {
                 MoveDestScreen(
                     dests = moveDestinations(folders, folder.uri),
+                    selectedCount = selectedImages.size,
                     lastWallpaperStore = lastWallpaperStore,
                     onBack = { navController.popBackStack() },
                     onDestSelected = { dest ->

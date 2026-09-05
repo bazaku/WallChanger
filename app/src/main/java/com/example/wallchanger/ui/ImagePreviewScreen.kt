@@ -71,6 +71,9 @@ internal fun phoneAspectRatio(screenWidthDp: Int, screenHeightDp: Int): Float =
 
 internal fun moveActionEnabled(selectedCount: Int): Boolean = selectedCount > 0
 
+internal fun confirmMoveTitle(selectedCount: Int, destDisplayName: String): String =
+    "Move $selectedCount images to $destDisplayName?"
+
 private data class PendingMoveRetry(val images: List<Uri>, val dest: WatchedFolder)
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -133,8 +136,7 @@ fun ImagePreviewScreen(
                 imageMover.move(toMove, Uri.parse(folder.uri), Uri.parse(dest.uri))
             }
         } finally {
-            // A dialog draws in its own window above the snackbar host, so it must close
-            // before the result snackbar shows or its action is unreachable.
+            // Close the blocking overlay before the result snackbar so its action is tappable.
             moving = false
             onPendingDestChange(null)
         }
@@ -165,6 +167,13 @@ fun ImagePreviewScreen(
         images = loadImages(forceRebuild = false)
     }
 
+    LaunchedEffect(pendingDest?.uri) {
+        val dest = pendingDest ?: return@LaunchedEffect
+        // Launch on the screen scope so clearing pendingDest (which restarts this
+        // effect) does not cancel an in-flight move.
+        scope.launch { runMove(selected.toList(), dest) }
+    }
+
     LaunchedEffect(writeGrantTick) {
         if (writeGrantTick != 0 && writeGrantTick != handledGrantTick) {
             handledGrantTick = writeGrantTick
@@ -175,7 +184,7 @@ fun ImagePreviewScreen(
         }
     }
 
-    BackHandler(enabled = selecting) {
+    BackHandler(enabled = selecting && !moving) {
         onSelectedChange(emptySet())
         onSelectingChange(false)
         onPendingDestChange(null)
@@ -353,29 +362,16 @@ fun ImagePreviewScreen(
         )
     }
 
-    val dest = pendingDest
-    if (dest != null) {
+    if (moving) {
         AlertDialog(
-            onDismissRequest = { if (!moving) onPendingDestChange(null) },
-            title = { Text("Move ${selected.size} images to ${dest.displayName}?") },
+            onDismissRequest = {},
+            title = { Text("Moving…") },
             text = {
-                if (moving) {
-                    Box(modifier = Modifier.padding(24.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
-                    }
+                Box(modifier = Modifier.padding(24.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
                 }
             },
-            confirmButton = {
-                Button(
-                    enabled = !moving,
-                    onClick = {
-                        scope.launch { runMove(selected.toList(), dest) }
-                    },
-                ) { Text("Move") }
-            },
-            dismissButton = {
-                Button(enabled = !moving, onClick = { onPendingDestChange(null) }) { Text("Cancel") }
-            },
+            confirmButton = {},
         )
     }
 }
