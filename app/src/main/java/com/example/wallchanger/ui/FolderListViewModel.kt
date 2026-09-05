@@ -41,6 +41,10 @@ class FolderListViewModel(
         }
     }
 
+    fun setWeight(uri: Uri, weight: Int) {
+        viewModelScope.launch { repository.setWeight(uri, weight) }
+    }
+
     fun applyWallpaperNow(onResult: (Boolean) -> Unit) {
         viewModelScope.launch {
             if (isLiveWallpaperActive()) {

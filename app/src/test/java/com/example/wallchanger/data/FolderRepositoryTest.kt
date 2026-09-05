@@ -41,6 +41,12 @@ private class FakeFolderDao : FolderDao {
             }
         }
     }
+
+    override suspend fun setWeight(uri: String, weight: Int) {
+        folders.value = folders.value.map {
+            if (it.uri == uri) it.copy(weight = weight) else it
+        }
+    }
 }
 
 private class FakeUriPermissionManager : UriPermissionManager {
@@ -102,5 +108,29 @@ class FolderRepositoryTest {
         val enabled = repository.getEnabledFolders()
 
         assertTrue(enabled.isEmpty())
+    }
+
+    @Test
+    fun setWeight_updatesFolderWeight() = runBlocking {
+        val dao = FakeFolderDao()
+        val repository = FolderRepository(dao, FakeUriPermissionManager())
+        val uri = mockUri("content://a")
+        repository.addFolder(uri, "A")
+
+        repository.setWeight(uri, 5)
+
+        assertEquals(5, dao.getEnabled()[0].weight)
+    }
+
+    @Test
+    fun setWeight_clampsBelowOneToOne() = runBlocking {
+        val dao = FakeFolderDao()
+        val repository = FolderRepository(dao, FakeUriPermissionManager())
+        val uri = mockUri("content://a")
+        repository.addFolder(uri, "A")
+
+        repository.setWeight(uri, 0)
+
+        assertEquals(1, dao.getEnabled()[0].weight)
     }
 }

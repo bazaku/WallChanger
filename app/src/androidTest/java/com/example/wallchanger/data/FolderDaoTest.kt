@@ -68,4 +68,20 @@ class FolderDaoTest {
 
         assertEquals(0, dao.observeAll().first().size)
     }
+
+    @Test
+    fun insert_defaultsWeightToOne() = runBlocking {
+        dao.insert(WatchedFolder(uri = "content://a", displayName = "A", enabled = true))
+
+        assertEquals(1, dao.observeAll().first()[0].weight)
+    }
+
+    @Test
+    fun setWeight_updatesWeight() = runBlocking {
+        dao.insert(WatchedFolder(uri = "content://a", displayName = "A", enabled = true))
+
+        dao.setWeight("content://a", 3)
+
+        assertEquals(3, dao.observeAll().first()[0].weight)
+    }
 }

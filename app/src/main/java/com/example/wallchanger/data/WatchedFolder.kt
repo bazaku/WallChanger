@@ -14,6 +14,7 @@ data class WatchedFolder(
     val activeDaysMask: Int = ALL_DAYS_MASK,
     val startMinuteOfDay: Int = 0,
     val endMinuteOfDay: Int = 1440,
+    val weight: Int = 1,
 )
 
 private fun DayOfWeek.bit(): Int = 1 shl (value - 1)
@@ -31,3 +32,8 @@ fun daysMaskOf(days: Set<DayOfWeek>): Int = days.fold(0) { acc, d -> acc or d.bi
 
 fun WatchedFolder.activeDays(): Set<DayOfWeek> =
     DayOfWeek.values().filter { isDayActive(it) }.toSet()
+
+const val MIN_FOLDER_WEIGHT = 1
+const val MAX_FOLDER_WEIGHT = 99
+
+fun clampFolderWeight(weight: Int): Int = weight.coerceIn(MIN_FOLDER_WEIGHT, MAX_FOLDER_WEIGHT)

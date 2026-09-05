@@ -14,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -53,6 +54,7 @@ fun ImagePreviewScreen(
     onBack: () -> Unit,
     onImageClick: (images: List<Uri>, index: Int) -> Unit,
     onSetSchedule: (Set<DayOfWeek>, Int, Int) -> Unit,
+    onSetWeight: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -68,6 +70,7 @@ fun ImagePreviewScreen(
     var images by remember(folder.uri) { mutableStateOf<List<Uri>>(emptyList()) }
     var reloading by remember(folder.uri) { mutableStateOf(false) }
     var showScheduleDialog by remember { mutableStateOf(false) }
+    var showWeightDialog by remember { mutableStateOf(false) }
 
     suspend fun loadImages(forceRebuild: Boolean): List<Uri> {
         val uris = withContext(Dispatchers.IO) {
@@ -119,6 +122,9 @@ fun ImagePreviewScreen(
                     IconButton(onClick = { showScheduleDialog = true }) {
                         Icon(Icons.Filled.DateRange, contentDescription = "Schedule")
                     }
+                    IconButton(onClick = { showWeightDialog = true }) {
+                        Icon(Icons.Filled.Star, contentDescription = "Weight")
+                    }
                 },
             )
         },
@@ -150,6 +156,14 @@ fun ImagePreviewScreen(
                 showScheduleDialog = false
                 onSetSchedule(days, startMinute, endMinute)
             },
+        )
+    }
+
+    if (showWeightDialog) {
+        WeightDialog(
+            folder = folder,
+            onDismiss = { showWeightDialog = false },
+            onWeightChange = onSetWeight,
         )
     }
 }

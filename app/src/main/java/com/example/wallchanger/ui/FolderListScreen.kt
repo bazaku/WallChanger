@@ -107,7 +107,8 @@ fun FolderListScreen(
             )
         }
         composable("preview") {
-            val folder = pendingPreviewFolder
+            val folderUri = pendingPreviewFolder?.uri
+            val folder = folders.find { it.uri == folderUri }
             if (folder != null) {
                 ImagePreviewScreen(
                     folder = folder,
@@ -118,6 +119,9 @@ fun FolderListScreen(
                     },
                     onSetSchedule = { days, startMinute, endMinute ->
                         viewModel.setSchedule(Uri.parse(folder.uri), days, startMinute, endMinute)
+                    },
+                    onSetWeight = { weight ->
+                        viewModel.setWeight(Uri.parse(folder.uri), weight)
                     },
                     modifier = modifier,
                 )

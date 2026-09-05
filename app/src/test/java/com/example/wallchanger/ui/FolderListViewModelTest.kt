@@ -45,6 +45,12 @@ private class FakeFolderDao : FolderDao {
             }
         }
     }
+
+    override suspend fun setWeight(uri: String, weight: Int) {
+        folders.value = folders.value.map {
+            if (it.uri == uri) it.copy(weight = weight) else it
+        }
+    }
 }
 
 private class NoOpPermissionManager : UriPermissionManager {
@@ -116,5 +122,21 @@ class FolderListViewModelTest {
         dispatcher.scheduler.advanceUntilIdle()
 
         assertEquals(false, viewModel.folders.value[0].enabled)
+    }
+
+    @Test
+    fun setWeight_updatesFolderState() = runTest {
+        val repository = FolderRepository(FakeFolderDao(), NoOpPermissionManager())
+        val wallpaperUpdater = mock(WallpaperUpdater::class.java)
+        val lastWallpaperStore = mock(LastWallpaperStore::class.java)
+        val viewModel = FolderListViewModel(repository, wallpaperUpdater, lastWallpaperStore) { false }
+        val uri = mockUri("content://a")
+        viewModel.addFolder(uri, "A")
+        dispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.setWeight(uri, 4)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(4, viewModel.folders.value[0].weight)
     }
 }

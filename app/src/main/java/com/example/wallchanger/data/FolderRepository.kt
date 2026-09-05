@@ -42,4 +42,8 @@ class FolderRepository(
     suspend fun setSchedule(uri: Uri, activeDaysMask: Int, startMinuteOfDay: Int, endMinuteOfDay: Int) {
         dao.setSchedule(uri.toString(), activeDaysMask, startMinuteOfDay, endMinuteOfDay)
     }
+
+    suspend fun setWeight(uri: Uri, weight: Int) {
+        dao.setWeight(uri.toString(), clampFolderWeight(weight))
+    }
 }

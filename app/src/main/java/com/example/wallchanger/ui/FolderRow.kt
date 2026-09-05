@@ -121,9 +121,9 @@ fun FolderRow(
             ) {
                 Column(modifier = Modifier.padding(end = 8.dp)) {
                     Text(folder.displayName, color = Color.White)
-                    scheduleSummary(folder)?.let { summary ->
+                    folderRowSubtitle(folder)?.let { subtitle ->
                         Text(
-                            summary,
+                            subtitle,
                             color = Color.White.copy(alpha = 0.8f),
                             style = MaterialTheme.typography.bodySmall,
                         )
@@ -135,6 +135,14 @@ fun FolderRow(
         }
     }
 }
+
+internal fun folderWeightLabel(folder: WatchedFolder): String? =
+    folder.weight.takeIf { it > 1 }?.let { "Weight $it" }
+
+internal fun folderRowSubtitle(folder: WatchedFolder): String? =
+    listOfNotNull(scheduleSummary(folder), folderWeightLabel(folder))
+        .joinToString(" · ")
+        .ifEmpty { null }
 
 internal fun scheduleSummary(folder: WatchedFolder): String? {
     val allDays = folder.activeDays().size == 7

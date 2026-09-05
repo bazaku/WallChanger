@@ -28,4 +28,7 @@ interface FolderDao {
             "startMinuteOfDay = :startMinuteOfDay, endMinuteOfDay = :endMinuteOfDay WHERE uri = :uri",
     )
     suspend fun setSchedule(uri: String, activeDaysMask: Int, startMinuteOfDay: Int, endMinuteOfDay: Int)
+
+    @Query("UPDATE watched_folders SET weight = :weight WHERE uri = :uri")
+    suspend fun setWeight(uri: String, weight: Int)
 }
