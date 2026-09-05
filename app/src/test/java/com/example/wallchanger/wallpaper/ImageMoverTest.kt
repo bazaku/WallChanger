@@ -23,12 +23,23 @@ private class FakeDocumentsGateway : DocumentsGateway {
     val createNames = mutableListOf<String>()
     val deleted = mutableListOf<Uri>()
     var metaByUri: Map<String, DocumentMeta?>? = null
+    var childMetaByUri: Map<String, DocumentMeta> = emptyMap()
+    var childDisplayNamesThrows: Exception? = null
+    var childDisplayNamesCalls = 0
+    var documentMetaCalls = 0
 
     override fun authority(uri: Uri): String? = uri.authority
 
-    override fun childDisplayNames(treeUri: Uri): Set<String> = destNames.toSet()
+    override fun childDisplayNames(treeUri: Uri): Set<String> {
+        childDisplayNamesCalls++
+        childDisplayNamesThrows?.let { throw it }
+        return destNames.toSet()
+    }
+
+    override fun childMeta(treeUri: Uri): Map<String, DocumentMeta> = childMetaByUri
 
     override fun documentMeta(documentUri: Uri): DocumentMeta? {
+        documentMetaCalls++
         val mapped = metaByUri
         return if (mapped != null) mapped[documentUri.toString()] else meta
     }
@@ -171,6 +182,62 @@ class ImageMoverTest {
 
         assertEquals(documents.createdUri, store.get())
         assertEquals(destFolder.toString(), store.getFolderUri())
+    }
+
+    @Test
+    fun move_listsDestinationOnlyOncePerBatch() = runBlocking {
+        val images = List(3) { Uri.parse("content://com.src/document/photo$it") }
+        val documents = FakeDocumentsGateway()
+        documents.metaByUri = images.associate { it.toString() to DocumentMeta("p.jpg", "image/jpeg") }
+        val (mover, _) = mover(documents)
+
+        mover.move(images, sourceFolder, destFolder)
+
+        assertEquals(1, documents.childDisplayNamesCalls)
+    }
+
+    @Test
+    fun move_batchedSourceMeta_avoidsPerImageMetaQueries() = runBlocking {
+        val images = List(3) { Uri.parse("content://com.src/document/photo$it") }
+        val documents = FakeDocumentsGateway()
+        documents.childMetaByUri = images.associate {
+            it.toString() to DocumentMeta("${it.lastPathSegment}.jpg", "image/jpeg")
+        }
+        val (mover, _) = mover(documents)
+
+        val result = mover.move(images, sourceFolder, destFolder)
+
+        assertEquals(0, documents.documentMetaCalls)
+        assertEquals(listOf("photo0.jpg", "photo1.jpg", "photo2.jpg"), documents.createNames)
+        assertEquals(3, result.movedCount)
+    }
+
+    @Test
+    fun move_duplicateNamesWithinBatch_stillGetUniqueNames() = runBlocking {
+        val first = Uri.parse("content://com.src/document/a")
+        val second = Uri.parse("content://com.src/document/b")
+        val documents = FakeDocumentsGateway()
+        documents.childMetaByUri = mapOf(
+            first.toString() to DocumentMeta("photo.jpg", "image/jpeg"),
+            second.toString() to DocumentMeta("photo.jpg", "image/jpeg"),
+        )
+        val (mover, _) = mover(documents)
+
+        mover.move(listOf(first, second), sourceFolder, destFolder)
+
+        assertEquals(listOf("photo.jpg", "photo (1).jpg"), documents.createNames)
+    }
+
+    @Test
+    fun move_destinationListingFails_reportsMissingWriteWithoutCrashing() = runBlocking {
+        val documents = FakeDocumentsGateway()
+        documents.childDisplayNamesThrows = SecurityException("no access")
+        val (mover, _) = mover(documents)
+
+        val result = mover.move(listOf(photo), sourceFolder, destFolder)
+
+        assertEquals(MoveOutcome.FAILED, result.items.single().outcome)
+        assertEquals(MoveFailReason.MISSING_WRITE, result.items.single().failReason)
     }
 
     @Test

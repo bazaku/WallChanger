@@ -39,9 +39,14 @@ class ImageMover(
         destFolder: Uri,
     ): MoveBatchResult {
         val items = ArrayList<MoveItemResult>(images.size)
+        // Both listings scan a whole folder, so they are read once per batch rather
+        // than once per image. A null result means the listing failed; moveOne then
+        // falls back to per-image reads so the failure still surfaces per item.
+        val destNames = listOrNull { documents.childDisplayNames(destFolder).toMutableSet() }
+        val sourceMeta = listOrNull { documents.childMeta(sourceFolder) }.orEmpty()
         for (image in images) {
             if (!coroutineContext.isActive) break
-            items += moveOne(image, sourceFolder, destFolder)
+            items += moveOne(image, sourceFolder, destFolder, sourceMeta, destNames)
         }
         imageSource.rebuildCache(sourceFolder)
         imageSource.rebuildCache(destFolder)
@@ -55,9 +60,22 @@ class ImageMover(
         return MoveBatchResult(items)
     }
 
-    private fun moveOne(image: Uri, sourceFolder: Uri, destFolder: Uri): MoveItemResult {
+    private inline fun <T> listOrNull(block: () -> T): T? =
+        try {
+            block()
+        } catch (_: Exception) {
+            null
+        }
+
+    private fun moveOne(
+        image: Uri,
+        sourceFolder: Uri,
+        destFolder: Uri,
+        sourceMeta: Map<String, DocumentMeta>,
+        destNames: MutableSet<String>?,
+    ): MoveItemResult {
         return try {
-            moveOneUnchecked(image, sourceFolder, destFolder)
+            moveOneUnchecked(image, sourceFolder, destFolder, sourceMeta, destNames)
         } catch (e: SecurityException) {
             MoveItemResult(
                 sourceUri = image,
@@ -78,8 +96,15 @@ class ImageMover(
         }
     }
 
-    private fun moveOneUnchecked(image: Uri, sourceFolder: Uri, destFolder: Uri): MoveItemResult {
-        val meta = documents.documentMeta(image)
+    private fun moveOneUnchecked(
+        image: Uri,
+        sourceFolder: Uri,
+        destFolder: Uri,
+        sourceMeta: Map<String, DocumentMeta>,
+        destNames: MutableSet<String>?,
+    ): MoveItemResult {
+        val meta = sourceMeta[image.toString()]
+            ?: documents.documentMeta(image)
             ?: return MoveItemResult(
                 sourceUri = image,
                 destUri = null,
@@ -87,7 +112,11 @@ class ImageMover(
                 message = "Could not read file",
                 failReason = MoveFailReason.IO,
             )
-        val chosen = uniqueDisplayName(meta.displayName, documents.childDisplayNames(destFolder))
+        val taken = destNames ?: documents.childDisplayNames(destFolder)
+        val chosen = uniqueDisplayName(meta.displayName, taken)
+        // Reserved even when this item fails: burning a suffix is harmless, whereas
+        // releasing a name the provider kept would let the next item collide.
+        destNames?.add(chosen)
         val renameRequired = chosen != meta.displayName
         val sourceAuth = documents.authority(image)
         val destAuth = documents.authority(destFolder)

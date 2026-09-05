@@ -10,6 +10,9 @@ data class DocumentMeta(val displayName: String, val mimeType: String)
 interface DocumentsGateway {
     fun authority(uri: Uri): String?
     fun childDisplayNames(treeUri: Uri): Set<String>
+
+    /** Metadata for every child of [treeUri], keyed by document URI string. */
+    fun childMeta(treeUri: Uri): Map<String, DocumentMeta>
     fun documentMeta(documentUri: Uri): DocumentMeta?
     fun moveDocument(sourceDocument: Uri, sourceParent: Uri, destParent: Uri): Uri?
     fun createDocument(parentTree: Uri, mimeType: String, displayName: String): Uri?
@@ -44,6 +47,35 @@ class AndroidDocumentsGateway(private val context: Context) : DocumentsGateway {
             }
         }
         return names
+    }
+
+    override fun childMeta(treeUri: Uri): Map<String, DocumentMeta> {
+        val docId = DocumentsContract.getTreeDocumentId(treeUri)
+        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, docId)
+        val metaByUri = mutableMapOf<String, DocumentMeta>()
+        resolver.query(
+            childrenUri,
+            arrayOf(
+                DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                DocumentsContract.Document.COLUMN_MIME_TYPE,
+            ),
+            null,
+            null,
+            null,
+        )?.use { cursor ->
+            val idIndex = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+            val nameIndex = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+            val mimeIndex = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
+            while (cursor.moveToNext()) {
+                val childId = cursor.getString(idIndex) ?: continue
+                val name = cursor.getString(nameIndex) ?: continue
+                val mime = cursor.getString(mimeIndex) ?: "image/*"
+                val childUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, childId)
+                metaByUri[childUri.toString()] = DocumentMeta(name, mime)
+            }
+        }
+        return metaByUri
     }
 
     override fun documentMeta(documentUri: Uri): DocumentMeta? {
