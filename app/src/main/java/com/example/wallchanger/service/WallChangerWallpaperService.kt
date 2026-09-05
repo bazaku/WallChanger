@@ -21,6 +21,7 @@ import com.example.wallchanger.data.AppDatabase
 import com.example.wallchanger.data.FolderRepository
 import com.example.wallchanger.wallpaper.BitmapCropUtil
 import com.example.wallchanger.wallpaper.DocumentFileImageSource
+import com.example.wallchanger.wallpaper.HourlyRotationScheduler
 import com.example.wallchanger.wallpaper.LastWallpaperStore
 import com.example.wallchanger.wallpaper.WallpaperUpdater
 import kotlinx.coroutines.CoroutineScope
@@ -53,6 +54,11 @@ class WallChangerWallpaperService : WallpaperService() {
         private var currentColors: WallpaperColors? = null
         private var rotateRequestListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
         private var receiverRegistered = false
+        private val hourlyScheduler = HourlyRotationScheduler(
+            postDelayed = { runnable, delayMs -> mainHandler.postDelayed(runnable, delayMs) },
+            removeCallbacks = { runnable -> mainHandler.removeCallbacks(runnable) },
+            onDue = { rotate() },
+        )
 
         private val userPresentReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
@@ -73,6 +79,7 @@ class WallChangerWallpaperService : WallpaperService() {
             rotateRequestListener = lastWallpaperStore.registerRotateRequestListener { rotate() }
 
             lastWallpaperStore.get()?.let { uri -> drawExisting(uri) }
+            hourlyScheduler.arm()
         }
 
         override fun onSurfaceCreated(holder: SurfaceHolder) {
@@ -91,6 +98,7 @@ class WallChangerWallpaperService : WallpaperService() {
                 receiverRegistered = false
             }
             rotateRequestListener?.let { lastWallpaperStore.unregisterRotateRequestListener(it) }
+            hourlyScheduler.cancel()
             scope.cancel()
             super.onDestroy()
         }
@@ -126,22 +134,26 @@ class WallChangerWallpaperService : WallpaperService() {
 
         private fun rotate() {
             scope.launch {
-                val next = wallpaperUpdater.pickNext() ?: return@launch
-                val frame = surfaceHolder.surfaceFrame
-                if (frame.width() <= 0 || frame.height() <= 0) return@launch
-                lastWallpaperStore.set(next.imageUri, next.folderUri)
-                val nextBitmap = withContext(Dispatchers.IO) {
-                    BitmapCropUtil.decodeCroppedBitmap(
-                        this@WallChangerWallpaperService,
-                        next.imageUri,
-                        frame.width(),
-                        frame.height(),
-                    )
-                } ?: return@launch
+                try {
+                    val next = wallpaperUpdater.pickNext() ?: return@launch
+                    val frame = surfaceHolder.surfaceFrame
+                    if (frame.width() <= 0 || frame.height() <= 0) return@launch
+                    lastWallpaperStore.set(next.imageUri, next.folderUri)
+                    val nextBitmap = withContext(Dispatchers.IO) {
+                        BitmapCropUtil.decodeCroppedBitmap(
+                            this@WallChangerWallpaperService,
+                            next.imageUri,
+                            frame.width(),
+                            frame.height(),
+                        )
+                    } ?: return@launch
 
-                crossfade(currentBitmap, nextBitmap)
-                currentBitmap = nextBitmap
-                updateColors(nextBitmap)
+                    crossfade(currentBitmap, nextBitmap)
+                    currentBitmap = nextBitmap
+                    updateColors(nextBitmap)
+                } finally {
+                    hourlyScheduler.arm()
+                }
             }
         }
 
