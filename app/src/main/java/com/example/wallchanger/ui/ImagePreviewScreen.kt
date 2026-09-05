@@ -6,7 +6,6 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -80,8 +79,15 @@ fun ImagePreviewScreen(
     folder: WatchedFolder,
     folders: List<WatchedFolder>,
     lastWallpaperStore: LastWallpaperStore,
+    selected: Set<Uri>,
+    selecting: Boolean,
+    pendingDest: WatchedFolder?,
+    onSelectedChange: (Set<Uri>) -> Unit,
+    onSelectingChange: (Boolean) -> Unit,
+    onPendingDestChange: (WatchedFolder?) -> Unit,
     onBack: () -> Unit,
     onImageClick: (images: List<Uri>, index: Int) -> Unit,
+    onPickDestination: () -> Unit,
     onSetSchedule: (Set<DayOfWeek>, Int, Int) -> Unit,
     onSetWeight: (Int) -> Unit,
     onNeedsWriteGrant: (WatchedFolder) -> Unit,
@@ -106,10 +112,7 @@ fun ImagePreviewScreen(
     var reloading by remember(folder.uri) { mutableStateOf(false) }
     var showScheduleDialog by remember { mutableStateOf(false) }
     var showWeightDialog by remember { mutableStateOf(false) }
-    var selected by remember(folder.uri) { mutableStateOf(emptySet<Uri>()) }
-    var selecting by remember(folder.uri) { mutableStateOf(false) }
-    var showDestPicker by remember { mutableStateOf(false) }
-    var pendingDest by remember { mutableStateOf<WatchedFolder?>(null) }
+    var showEmptyDestDialog by remember { mutableStateOf(false) }
     var moving by remember { mutableStateOf(false) }
     var pendingRetry by remember { mutableStateOf<PendingMoveRetry?>(null) }
     var handledGrantTick by remember { mutableIntStateOf(0) }
@@ -133,12 +136,11 @@ fun ImagePreviewScreen(
             // A dialog draws in its own window above the snackbar host, so it must close
             // before the result snackbar shows or its action is unreachable.
             moving = false
-            pendingDest = null
-            showDestPicker = false
+            onPendingDestChange(null)
         }
         images = loadImages(forceRebuild = false)
-        selected = emptySet()
-        selecting = false
+        onSelectedChange(emptySet())
+        onSelectingChange(false)
         val needsWrite = result.items.filter { it.failReason == MoveFailReason.MISSING_WRITE }
         pendingRetry = if (needsWrite.isEmpty()) {
             null
@@ -174,10 +176,9 @@ fun ImagePreviewScreen(
     }
 
     BackHandler(enabled = selecting) {
-        selected = emptySet()
-        selecting = false
-        showDestPicker = false
-        pendingDest = null
+        onSelectedChange(emptySet())
+        onSelectingChange(false)
+        onPendingDestChange(null)
     }
 
     WallpaperBackdrop(lastWallpaperStore = lastWallpaperStore, modifier = modifier) {
@@ -200,8 +201,8 @@ fun ImagePreviewScreen(
                         if (selecting) {
                             IconButton(
                                 onClick = {
-                                    selected = emptySet()
-                                    selecting = false
+                                    onSelectedChange(emptySet())
+                                    onSelectingChange(false)
                                 },
                             ) {
                                 Icon(Icons.Filled.Close, contentDescription = "Close")
@@ -215,7 +216,13 @@ fun ImagePreviewScreen(
                     actions = {
                         if (selecting) {
                             TextButton(
-                                onClick = { showDestPicker = true },
+                                onClick = {
+                                    if (moveDestinations(folders, folder.uri).isEmpty()) {
+                                        showEmptyDestDialog = true
+                                    } else {
+                                        onPickDestination()
+                                    }
+                                },
                                 enabled = moveActionEnabled(selected.size) && !moving,
                             ) {
                                 Text("Move")
@@ -269,17 +276,21 @@ fun ImagePreviewScreen(
                             .combinedClickable(
                                 onClick = {
                                     if (selecting) {
-                                        selected = if (isSelected) selected - uri else selected + uri
+                                        onSelectedChange(
+                                            if (isSelected) selected - uri else selected + uri,
+                                        )
                                     } else {
                                         onImageClick(images, index)
                                     }
                                 },
                                 onLongClick = {
                                     if (selecting) {
-                                        selected = if (isSelected) selected - uri else selected + uri
+                                        onSelectedChange(
+                                            if (isSelected) selected - uri else selected + uri,
+                                        )
                                     } else {
-                                        selecting = true
-                                        selected = setOf(uri)
+                                        onSelectingChange(true)
+                                        onSelectedChange(setOf(uri))
                                     }
                                 },
                             ),
@@ -331,47 +342,21 @@ fun ImagePreviewScreen(
         )
     }
 
-    if (showDestPicker) {
-        val dests = moveDestinations(folders, folder.uri)
-        if (dests.isEmpty()) {
-            AlertDialog(
-                onDismissRequest = { showDestPicker = false },
-                title = { Text("Move") },
-                text = { Text("Add another folder first.") },
-                confirmButton = {
-                    Button(onClick = { showDestPicker = false }) { Text("OK") }
-                },
-            )
-        } else {
-            AlertDialog(
-                onDismissRequest = { showDestPicker = false },
-                title = { Text("Move to") },
-                text = {
-                    Column {
-                        dests.forEach { dest ->
-                            TextButton(
-                                onClick = {
-                                    showDestPicker = false
-                                    pendingDest = dest
-                                },
-                            ) {
-                                Text(dest.displayName)
-                            }
-                        }
-                    }
-                },
-                confirmButton = {},
-                dismissButton = {
-                    Button(onClick = { showDestPicker = false }) { Text("Cancel") }
-                },
-            )
-        }
+    if (showEmptyDestDialog) {
+        AlertDialog(
+            onDismissRequest = { showEmptyDestDialog = false },
+            title = { Text("Move") },
+            text = { Text("Add another folder first.") },
+            confirmButton = {
+                Button(onClick = { showEmptyDestDialog = false }) { Text("OK") }
+            },
+        )
     }
 
     val dest = pendingDest
     if (dest != null) {
         AlertDialog(
-            onDismissRequest = { if (!moving) pendingDest = null },
+            onDismissRequest = { if (!moving) onPendingDestChange(null) },
             title = { Text("Move ${selected.size} images to ${dest.displayName}?") },
             text = {
                 if (moving) {
@@ -389,7 +374,7 @@ fun ImagePreviewScreen(
                 ) { Text("Move") }
             },
             dismissButton = {
-                Button(enabled = !moving, onClick = { pendingDest = null }) { Text("Cancel") }
+                Button(enabled = !moving, onClick = { onPendingDestChange(null) }) { Text("Cancel") }
             },
         )
     }

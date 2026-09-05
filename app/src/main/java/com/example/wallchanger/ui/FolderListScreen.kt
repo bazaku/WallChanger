@@ -51,6 +51,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.example.wallchanger.data.WatchedFolder
+import com.example.wallchanger.data.moveDestinations
 import com.example.wallchanger.data.regrantPrompt
 import com.example.wallchanger.service.WallChangerWallpaperService
 import com.example.wallchanger.wallpaper.LastWallpaperStore
@@ -82,6 +83,9 @@ fun FolderListScreen(
     // Route args must be primitives; the selected folder/images ride here instead.
     var pendingPreviewFolder by remember { mutableStateOf<WatchedFolder?>(null) }
     var pendingFullscreen by remember { mutableStateOf<Pair<List<Uri>, Int>?>(null) }
+    var pendingMoveDest by remember { mutableStateOf<WatchedFolder?>(null) }
+    var selectedImages by remember { mutableStateOf(emptySet<Uri>()) }
+    var selectingImages by remember { mutableStateOf(false) }
     var pendingWriteFolder by remember { mutableStateOf<WatchedFolder?>(null) }
     var writeGrantTick by remember { mutableStateOf(0) }
     var writeGrantRequest by remember { mutableStateOf(0) }
@@ -123,6 +127,9 @@ fun FolderListScreen(
                 folders = folders,
                 onFolderClick = { folder ->
                     pendingPreviewFolder = folder
+                    selectedImages = emptySet()
+                    selectingImages = false
+                    pendingMoveDest = null
                     navController.navigate("preview")
                 },
                 modifier = modifier,
@@ -136,11 +143,23 @@ fun FolderListScreen(
                     folder = folder,
                     folders = folders,
                     lastWallpaperStore = lastWallpaperStore,
-                    onBack = { navController.popBackStack() },
+                    selected = selectedImages,
+                    selecting = selectingImages,
+                    pendingDest = pendingMoveDest,
+                    onSelectedChange = { selectedImages = it },
+                    onSelectingChange = { selectingImages = it },
+                    onPendingDestChange = { pendingMoveDest = it },
+                    onBack = {
+                        selectedImages = emptySet()
+                        selectingImages = false
+                        pendingMoveDest = null
+                        navController.popBackStack()
+                    },
                     onImageClick = { images, index ->
                         pendingFullscreen = images to index
                         navController.navigate("fullscreen")
                     },
+                    onPickDestination = { navController.navigate("moveDest") },
                     onSetSchedule = { days, startMinute, endMinute ->
                         viewModel.setSchedule(Uri.parse(folder.uri), days, startMinute, endMinute)
                     },
@@ -152,6 +171,22 @@ fun FolderListScreen(
                         writeGrantRequest++
                     },
                     writeGrantTick = writeGrantTick,
+                    modifier = modifier,
+                )
+            }
+        }
+        composable("moveDest") {
+            val folderUri = pendingPreviewFolder?.uri
+            val folder = folders.find { it.uri == folderUri }
+            if (folder != null) {
+                MoveDestScreen(
+                    dests = moveDestinations(folders, folder.uri),
+                    lastWallpaperStore = lastWallpaperStore,
+                    onBack = { navController.popBackStack() },
+                    onDestSelected = { dest ->
+                        pendingMoveDest = dest
+                        navController.popBackStack()
+                    },
                     modifier = modifier,
                 )
             }
