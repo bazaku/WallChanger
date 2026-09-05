@@ -123,7 +123,7 @@ fun ImagePreviewScreen(
             if (forceRebuild) imageSource.rebuildCache(folderUri)
             else imageSource.getCachedImages(folderUri)
         }
-        return uris.sortedByDescending { it.toString() }
+        return uris.reversed()
     }
 
     suspend fun runMove(toMove: List<Uri>, dest: WatchedFolder) {
