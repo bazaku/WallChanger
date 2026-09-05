@@ -11,8 +11,13 @@ class LastWallpaperStore(context: Context) {
 
     fun get(): Uri? = prefs.getString(KEY_URI, null)?.let(Uri::parse)
 
-    fun set(uri: Uri) {
-        prefs.edit().putString(KEY_URI, uri.toString()).apply()
+    fun getFolderUri(): String? = prefs.getString(KEY_FOLDER_URI, null)
+
+    fun set(uri: Uri, folderUri: String) {
+        prefs.edit()
+            .putString(KEY_URI, uri.toString())
+            .putString(KEY_FOLDER_URI, folderUri)
+            .apply()
     }
 
     fun requestRotate() {
@@ -67,6 +72,7 @@ class LastWallpaperStore(context: Context) {
     private companion object {
         const val PREFS_NAME = "last_wallpaper"
         const val KEY_URI = "uri"
+        const val KEY_FOLDER_URI = "folder_uri"
         const val KEY_ROTATE_REQUEST = "rotate_request"
     }
 }

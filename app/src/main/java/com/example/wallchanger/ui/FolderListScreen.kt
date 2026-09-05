@@ -71,6 +71,11 @@ private fun existingWallpaperUri(context: android.content.Context, store: LastWa
     return uri.takeIf { DocumentFile.fromSingleUri(context, it)?.exists() == true }
 }
 
+private fun existingWallpaperFolderUri(context: android.content.Context, store: LastWallpaperStore): String? {
+    if (existingWallpaperUri(context, store) == null) return null
+    return store.getFolderUri()
+}
+
 private fun isAutoWallpaperEnabled(context: android.content.Context): Boolean =
     isWallChangerLiveWallpaperActive(context)
 
@@ -155,6 +160,7 @@ private fun FolderListContent(
     var autoWallpaperEnabled by remember { mutableStateOf(isAutoWallpaperEnabled(context)) }
     var showEnableDialog by remember { mutableStateOf(false) }
     var backgroundUri by remember { mutableStateOf(existingWallpaperUri(context, lastWallpaperStore)) }
+    var currentFolderUri by remember { mutableStateOf(existingWallpaperFolderUri(context, lastWallpaperStore)) }
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     // Folders swiped away but not yet committed; the removal lands only when the undo snackbar expires.
@@ -169,6 +175,7 @@ private fun FolderListContent(
             if (event == Lifecycle.Event.ON_RESUME) {
                 autoWallpaperEnabled = isAutoWallpaperEnabled(context)
                 backgroundUri = existingWallpaperUri(context, lastWallpaperStore)
+                currentFolderUri = existingWallpaperFolderUri(context, lastWallpaperStore)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -178,6 +185,7 @@ private fun FolderListContent(
     DisposableEffect(lastWallpaperStore) {
         val listener = lastWallpaperStore.registerUriChangeListener {
             backgroundUri = existingWallpaperUri(context, lastWallpaperStore)
+            currentFolderUri = existingWallpaperFolderUri(context, lastWallpaperStore)
         }
         onDispose { lastWallpaperStore.unregisterUriChangeListener(listener) }
     }
@@ -240,6 +248,7 @@ private fun FolderListContent(
                 items(visibleFolders(folders, pendingRemoval), key = { it.uri }) { folder ->
                     FolderRow(
                         folder = folder,
+                        isCurrent = isCurrentWallpaperFolder(folder.uri, currentFolderUri),
                         onToggle = { enabled -> viewModel.setEnabled(Uri.parse(folder.uri), enabled) },
                         onRemove = {
                             // SwipeToDismissBox can re-fire onDismiss before the row is disposed.

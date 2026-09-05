@@ -51,7 +51,7 @@ class FolderListViewModel(
                 onResult(lastWallpaperStore.requestRotateAndAwaitUpdate())
             } else {
                 val next = wallpaperUpdater.pickNext()
-                if (next != null) lastWallpaperStore.set(next)
+                if (next != null) lastWallpaperStore.set(next.imageUri, next.folderUri)
                 onResult(next != null)
             }
         }

@@ -31,4 +31,17 @@ class FolderRowTest {
             folderWeightLabel(WatchedFolder(uri = "a", displayName = "A", weight = 3)),
         )
     }
+
+    @Test
+    fun isCurrentWallpaperFolder_matchesStoredFolderUri() {
+        assertEquals(
+            true,
+            isCurrentWallpaperFolder("content://folders/a", "content://folders/a"),
+        )
+        assertEquals(
+            false,
+            isCurrentWallpaperFolder("content://folders/a", "content://folders/b"),
+        )
+        assertEquals(false, isCurrentWallpaperFolder("content://folders/a", null))
+    }
 }

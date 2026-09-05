@@ -2,6 +2,7 @@ package com.example.wallchanger.ui
 
 import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -49,6 +50,7 @@ import kotlinx.coroutines.withContext
 @Composable
 fun FolderRow(
     folder: WatchedFolder,
+    isCurrent: Boolean,
     onToggle: (Boolean) -> Unit,
     onRemove: () -> Unit,
     onClick: () -> Unit,
@@ -77,6 +79,13 @@ fun FolderRow(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp)
+            .then(
+                if (isCurrent) {
+                    Modifier.border(2.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.medium)
+                } else {
+                    Modifier
+                },
+            )
             .clip(MaterialTheme.shapes.medium),
         backgroundContent = {
             Box(
@@ -138,6 +147,9 @@ fun FolderRow(
         }
     }
 }
+
+internal fun isCurrentWallpaperFolder(folderUri: String, currentFolderUri: String?): Boolean =
+    currentFolderUri != null && folderUri == currentFolderUri
 
 internal fun formatImageCount(imageCount: Int, locale: Locale = Locale.getDefault()): String =
     NumberFormat.getIntegerInstance(locale).format(imageCount)

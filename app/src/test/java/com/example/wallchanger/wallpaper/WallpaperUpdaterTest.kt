@@ -6,6 +6,7 @@ import com.example.wallchanger.data.WatchedFolder
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -74,6 +75,7 @@ class WallpaperUpdaterTest {
 
         val result = updater.pickNext()
 
-        assertTrue(result === imageUri)
+        assertTrue(result!!.imageUri === imageUri)
+        assertEquals(folderUri, result.folderUri)
     }
 }

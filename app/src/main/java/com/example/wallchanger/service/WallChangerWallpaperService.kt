@@ -129,11 +129,11 @@ class WallChangerWallpaperService : WallpaperService() {
                 val next = wallpaperUpdater.pickNext() ?: return@launch
                 val frame = surfaceHolder.surfaceFrame
                 if (frame.width() <= 0 || frame.height() <= 0) return@launch
-                lastWallpaperStore.set(next)
+                lastWallpaperStore.set(next.imageUri, next.folderUri)
                 val nextBitmap = withContext(Dispatchers.IO) {
                     BitmapCropUtil.decodeCroppedBitmap(
                         this@WallChangerWallpaperService,
-                        next,
+                        next.imageUri,
                         frame.width(),
                         frame.height(),
                     )

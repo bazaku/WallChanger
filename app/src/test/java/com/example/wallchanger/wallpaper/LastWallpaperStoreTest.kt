@@ -1,6 +1,8 @@
 package com.example.wallchanger.wallpaper
 
+import android.net.Uri
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -30,5 +32,24 @@ class LastWallpaperStoreTest {
         store.requestRotate()
 
         assertEquals(0, notifications)
+    }
+
+    @Test
+    fun set_storesImageAndFolderUri() {
+        val store = LastWallpaperStore(RuntimeEnvironment.getApplication())
+        val image = Uri.parse("content://images/photo.jpg")
+
+        store.set(image, "content://folders/vacation")
+
+        assertEquals(image, store.get())
+        assertEquals("content://folders/vacation", store.getFolderUri())
+    }
+
+    @Test
+    fun getFolderUri_isNullUntilSet() {
+        val store = LastWallpaperStore(RuntimeEnvironment.getApplication())
+
+        assertNull(store.get())
+        assertNull(store.getFolderUri())
     }
 }
