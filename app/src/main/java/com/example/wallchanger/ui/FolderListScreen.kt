@@ -7,8 +7,6 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -24,7 +22,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -43,7 +40,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
@@ -54,7 +50,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import coil.compose.AsyncImage
 import com.example.wallchanger.data.WatchedFolder
 import com.example.wallchanger.service.WallChangerWallpaperService
 import com.example.wallchanger.wallpaper.LastWallpaperStore
@@ -65,11 +60,6 @@ internal fun visibleFolders(
     folders: List<WatchedFolder>,
     pendingRemoval: Set<String>,
 ): List<WatchedFolder> = folders.filterNot { it.uri in pendingRemoval }.sortedBy { it.displayName }
-
-private fun existingWallpaperUri(context: android.content.Context, store: LastWallpaperStore): Uri? {
-    val uri = store.get() ?: return null
-    return uri.takeIf { DocumentFile.fromSingleUri(context, it)?.exists() == true }
-}
 
 private fun existingWallpaperFolderUri(context: android.content.Context, store: LastWallpaperStore): String? {
     if (existingWallpaperUri(context, store) == null) return null
@@ -117,6 +107,7 @@ fun FolderListScreen(
             if (folder != null) {
                 ImagePreviewScreen(
                     folder = folder,
+                    lastWallpaperStore = lastWallpaperStore,
                     onBack = { navController.popBackStack() },
                     onImageClick = { images, index ->
                         pendingFullscreen = images to index
@@ -159,7 +150,6 @@ private fun FolderListContent(
     val lifecycleOwner = LocalLifecycleOwner.current
     var autoWallpaperEnabled by remember { mutableStateOf(isAutoWallpaperEnabled(context)) }
     var showEnableDialog by remember { mutableStateOf(false) }
-    var backgroundUri by remember { mutableStateOf(existingWallpaperUri(context, lastWallpaperStore)) }
     var currentFolderUri by remember { mutableStateOf(existingWallpaperFolderUri(context, lastWallpaperStore)) }
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
@@ -174,7 +164,6 @@ private fun FolderListContent(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 autoWallpaperEnabled = isAutoWallpaperEnabled(context)
-                backgroundUri = existingWallpaperUri(context, lastWallpaperStore)
                 currentFolderUri = existingWallpaperFolderUri(context, lastWallpaperStore)
             }
         }
@@ -184,7 +173,6 @@ private fun FolderListContent(
 
     DisposableEffect(lastWallpaperStore) {
         val listener = lastWallpaperStore.registerUriChangeListener {
-            backgroundUri = existingWallpaperUri(context, lastWallpaperStore)
             currentFolderUri = existingWallpaperFolderUri(context, lastWallpaperStore)
         }
         onDispose { lastWallpaperStore.unregisterUriChangeListener(listener) }
@@ -198,19 +186,7 @@ private fun FolderListContent(
         viewModel.addFolder(uri, displayName)
     }
 
-    Box(
-        modifier = modifier
-            .background(MaterialTheme.colorScheme.background),
-    ) {
-        backgroundUri?.let { uri ->
-            AsyncImage(
-                model = uri,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                alpha = 0.5f,
-                modifier = Modifier.matchParentSize(),
-            )
-        }
+    WallpaperBackdrop(lastWallpaperStore = lastWallpaperStore, modifier = modifier) {
         Scaffold(
         modifier = Modifier.fillMaxSize(),
         containerColor = Color.Transparent,

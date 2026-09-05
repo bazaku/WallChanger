@@ -22,6 +22,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,6 +40,7 @@ import coil.compose.AsyncImage
 import com.example.wallchanger.data.AppDatabase
 import com.example.wallchanger.data.WatchedFolder
 import com.example.wallchanger.wallpaper.DocumentFileImageSource
+import com.example.wallchanger.wallpaper.LastWallpaperStore
 import java.time.DayOfWeek
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -51,6 +53,7 @@ internal fun phoneAspectRatio(screenWidthDp: Int, screenHeightDp: Int): Float =
 @Composable
 fun ImagePreviewScreen(
     folder: WatchedFolder,
+    lastWallpaperStore: LastWallpaperStore,
     onBack: () -> Unit,
     onImageClick: (images: List<Uri>, index: Int) -> Unit,
     onSetSchedule: (Set<DayOfWeek>, Int, Int) -> Unit,
@@ -85,12 +88,17 @@ fun ImagePreviewScreen(
         images = loadImages(forceRebuild = false)
     }
 
-    Scaffold(
-        modifier = modifier,
-        topBar = {
-            TopAppBar(
-                title = { Text(folderRowTitle(folder, images.size)) },
-                navigationIcon = {
+    WallpaperBackdrop(lastWallpaperStore = lastWallpaperStore, modifier = modifier) {
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = Color.Transparent,
+            topBar = {
+                TopAppBar(
+                    title = { Text(folderRowTitle(folder, images.size)) },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color.Transparent,
+                    ),
+                    navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.Filled.ArrowBack, contentDescription = "Back")
                     }
@@ -146,6 +154,7 @@ fun ImagePreviewScreen(
                 )
             }
         }
+    }
     }
 
     if (showScheduleDialog) {
