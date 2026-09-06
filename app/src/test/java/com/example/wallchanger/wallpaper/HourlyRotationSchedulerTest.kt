@@ -1,82 +1,72 @@
 package com.example.wallchanger.wallpaper
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HourlyRotationSchedulerTest {
     @Test
-    fun arm_postsCallbackAfterOneHour() {
-        val executor = FakeDelayedExecutor()
-        var ticks = 0
+    fun arm_schedulesAlarmOneIntervalAhead() {
+        val alarms = FakeAlarms()
+        var now = 10_000L
         val scheduler = HourlyRotationScheduler(
-            postDelayed = executor::postDelayed,
-            removeCallbacks = executor::removeCallbacks,
-            onDue = { ticks++ },
+            setAlarm = alarms::set,
+            cancelAlarm = alarms::cancel,
+            elapsedRealtimeMs = { now },
         )
 
         scheduler.arm()
 
-        assertEquals(1, executor.pending.size)
-        assertEquals(HourlyRotationScheduler.INTERVAL_MS, executor.pending.single().delayMs)
-        executor.fireDue()
-        assertEquals(1, ticks)
+        assertEquals(listOf(10_000L + HourlyRotationScheduler.INTERVAL_MS), alarms.setCalls)
     }
 
     @Test
-    fun arm_again_cancelsPreviousAndRepostsFullInterval() {
-        val executor = FakeDelayedExecutor()
-        var ticks = 0
+    fun arm_again_reanchorsToCurrentTime() {
+        val alarms = FakeAlarms()
+        var now = 10_000L
         val scheduler = HourlyRotationScheduler(
-            postDelayed = executor::postDelayed,
-            removeCallbacks = executor::removeCallbacks,
-            onDue = { ticks++ },
+            setAlarm = alarms::set,
+            cancelAlarm = alarms::cancel,
+            elapsedRealtimeMs = { now },
         )
 
         scheduler.arm()
+        now += 5 * 60_000L
         scheduler.arm()
 
-        assertEquals(1, executor.pending.size)
-        assertEquals(HourlyRotationScheduler.INTERVAL_MS, executor.pending.single().delayMs)
-        executor.fireDue()
-        assertEquals(1, ticks)
+        assertEquals(
+            listOf(
+                10_000L + HourlyRotationScheduler.INTERVAL_MS,
+                10_000L + 5 * 60_000L + HourlyRotationScheduler.INTERVAL_MS,
+            ),
+            alarms.setCalls,
+        )
     }
 
     @Test
-    fun cancel_preventsPendingTick() {
-        val executor = FakeDelayedExecutor()
-        var ticks = 0
+    fun cancel_cancelsPendingAlarm() {
+        val alarms = FakeAlarms()
         val scheduler = HourlyRotationScheduler(
-            postDelayed = executor::postDelayed,
-            removeCallbacks = executor::removeCallbacks,
-            onDue = { ticks++ },
+            setAlarm = alarms::set,
+            cancelAlarm = alarms::cancel,
+            elapsedRealtimeMs = { 0L },
         )
 
         scheduler.arm()
         scheduler.cancel()
 
-        assertTrue(executor.pending.isEmpty())
-        executor.fireDue()
-        assertEquals(0, ticks)
+        assertEquals(1, alarms.cancelCount)
     }
 
-    private class FakeDelayedExecutor {
-        val pending = mutableListOf<Posted>()
+    private class FakeAlarms {
+        val setCalls = mutableListOf<Long>()
+        var cancelCount = 0
 
-        fun postDelayed(runnable: Runnable, delayMs: Long) {
-            pending.add(Posted(runnable, delayMs))
+        fun set(triggerAtElapsedMs: Long) {
+            setCalls.add(triggerAtElapsedMs)
         }
 
-        fun removeCallbacks(runnable: Runnable) {
-            pending.removeAll { it.runnable === runnable }
+        fun cancel() {
+            cancelCount++
         }
-
-        fun fireDue() {
-            val due = pending.toList()
-            pending.clear()
-            due.forEach { it.runnable.run() }
-        }
-
-        data class Posted(val runnable: Runnable, val delayMs: Long)
     }
 }

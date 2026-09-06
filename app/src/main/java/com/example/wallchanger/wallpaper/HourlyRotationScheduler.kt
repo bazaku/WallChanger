@@ -1,20 +1,17 @@
 package com.example.wallchanger.wallpaper
 
 class HourlyRotationScheduler(
-    private val postDelayed: (Runnable, Long) -> Unit,
-    private val removeCallbacks: (Runnable) -> Unit,
-    private val onDue: () -> Unit,
+    private val setAlarm: (triggerAtElapsedMs: Long) -> Unit,
+    private val cancelAlarm: () -> Unit,
+    private val elapsedRealtimeMs: () -> Long,
     private val intervalMs: Long = INTERVAL_MS,
 ) {
-    private val tick = Runnable { onDue() }
-
     fun arm() {
-        removeCallbacks(tick)
-        postDelayed(tick, intervalMs)
+        setAlarm(elapsedRealtimeMs() + intervalMs)
     }
 
     fun cancel() {
-        removeCallbacks(tick)
+        cancelAlarm()
     }
 
     companion object {

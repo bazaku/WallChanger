@@ -1,5 +1,7 @@
 package com.example.wallchanger.service
 
+import android.app.AlarmManager
+import android.app.PendingIntent
 import android.app.WallpaperColors
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -13,6 +15,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.service.wallpaper.WallpaperService
 import android.view.SurfaceHolder
 import androidx.core.content.ContextCompat
@@ -33,6 +36,11 @@ import kotlinx.coroutines.withContext
 
 class WallChangerWallpaperService : WallpaperService() {
     override fun onCreateEngine(): Engine = RotatingEngine()
+
+    private companion object {
+        const val ACTION_ROTATE_DUE = "com.example.wallchanger.action.ROTATE_DUE"
+        const val REQUEST_CODE_ROTATE = 1
+    }
 
     inner class RotatingEngine : Engine() {
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -55,15 +63,38 @@ class WallChangerWallpaperService : WallpaperService() {
         private var currentColors: WallpaperColors? = null
         private var rotateRequestListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
         private var receiverRegistered = false
+        private val alarmManager: AlarmManager = getSystemService(AlarmManager::class.java)
+
+        private val rotateAlarmIntent: PendingIntent = PendingIntent.getBroadcast(
+            this@WallChangerWallpaperService,
+            REQUEST_CODE_ROTATE,
+            Intent(ACTION_ROTATE_DUE).setPackage(packageName),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
         private val hourlyScheduler = HourlyRotationScheduler(
-            postDelayed = { runnable, delayMs -> mainHandler.postDelayed(runnable, delayMs) },
-            removeCallbacks = { runnable -> mainHandler.removeCallbacks(runnable) },
-            onDue = { rotate() },
+            setAlarm = { triggerAtElapsedMs ->
+                // Doze freezes uptimeMillis and never wakes the CPU to deliver a Handler
+                // message, so rotation has to ride an allow-while-idle wakeup alarm.
+                alarmManager.setAndAllowWhileIdle(
+                    AlarmManager.ELAPSED_REALTIME_WAKEUP,
+                    triggerAtElapsedMs,
+                    rotateAlarmIntent,
+                )
+            },
+            cancelAlarm = { alarmManager.cancel(rotateAlarmIntent) },
+            elapsedRealtimeMs = SystemClock::elapsedRealtime,
         )
 
         private val userPresentReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 if (intent.action == Intent.ACTION_USER_PRESENT) rotate()
+            }
+        }
+
+        private val rotateDueReceiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                if (intent.action == ACTION_ROTATE_DUE) rotate()
             }
         }
 
@@ -73,6 +104,12 @@ class WallChangerWallpaperService : WallpaperService() {
                 registerReceiver(
                     userPresentReceiver,
                     IntentFilter(Intent.ACTION_USER_PRESENT)
+                )
+                ContextCompat.registerReceiver(
+                    this@WallChangerWallpaperService,
+                    rotateDueReceiver,
+                    IntentFilter(ACTION_ROTATE_DUE),
+                    ContextCompat.RECEIVER_NOT_EXPORTED,
                 )
                 receiverRegistered = true
             }
@@ -96,6 +133,7 @@ class WallChangerWallpaperService : WallpaperService() {
         override fun onDestroy() {
             if (receiverRegistered) {
                 this@WallChangerWallpaperService.unregisterReceiver(userPresentReceiver)
+                this@WallChangerWallpaperService.unregisterReceiver(rotateDueReceiver)
                 receiverRegistered = false
             }
             rotateRequestListener?.let { lastWallpaperStore.unregisterRotateRequestListener(it) }
