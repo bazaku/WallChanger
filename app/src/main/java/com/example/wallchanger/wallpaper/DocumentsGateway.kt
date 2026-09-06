@@ -15,6 +15,7 @@ interface DocumentsGateway {
     fun childMeta(treeUri: Uri): Map<String, DocumentMeta>
     fun documentMeta(documentUri: Uri): DocumentMeta?
     fun moveDocument(sourceDocument: Uri, sourceParent: Uri, destParent: Uri): Uri?
+    fun renameDocument(documentUri: Uri, displayName: String): Uri?
     fun createDocument(parentTree: Uri, mimeType: String, displayName: String): Uri?
     fun copyBytes(source: Uri, dest: Uri): Boolean
     fun deleteDocument(documentUri: Uri): Boolean
@@ -107,6 +108,16 @@ class AndroidDocumentsGateway(private val context: Context) : DocumentsGateway {
                 treeDocumentUri(sourceParent),
                 treeDocumentUri(destParent),
             )
+        } catch (e: SecurityException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    override fun renameDocument(documentUri: Uri, displayName: String): Uri? {
+        return try {
+            DocumentsContract.renameDocument(resolver, documentUri, displayName)
         } catch (e: SecurityException) {
             throw e
         } catch (_: Exception) {

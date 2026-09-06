@@ -6,6 +6,7 @@ import com.example.wallchanger.data.FolderImageCacheDao
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -45,5 +46,71 @@ class DocumentFileImageSourceTest {
         assertEquals(emptyList<Uri>(), rebuilt)
         assertEquals("", dao.get(folderUri.toString())!!.imageUris)
         assertNotEquals("content://old-image", source.getCachedImages(folderUri).joinToString("\n") { it.toString() })
+    }
+
+    @Test
+    fun applyMovedUris_patchesExistingRowsWithoutClearingDest() = runBlocking {
+        val sourceFolder = Uri.parse("content://tree/src")
+        val destFolder = Uri.parse("content://tree/dest")
+        val keep = Uri.parse("content://tree/src/keep")
+        val gone = Uri.parse("content://tree/src/gone")
+        val destKeep = Uri.parse("content://tree/dest/keep")
+        val destNew = Uri.parse("content://tree/dest/new")
+        val dao = FakeFolderImageCacheDao()
+        dao.put(
+            FolderImageCache(
+                sourceFolder.toString(),
+                listOf(keep, gone).joinToString("\n") { it.toString() },
+                cachedAtMs = 1L,
+            ),
+        )
+        dao.put(
+            FolderImageCache(
+                destFolder.toString(),
+                destKeep.toString(),
+                cachedAtMs = 1L,
+            ),
+        )
+        val source = DocumentFileImageSource(RuntimeEnvironment.getApplication(), dao)
+
+        source.applyMovedUris(
+            sourceFolder = sourceFolder,
+            destFolder = destFolder,
+            removedFromSource = listOf(gone),
+            addedToDest = listOf(destNew),
+        )
+
+        assertEquals(
+            listOf(keep),
+            source.getCachedImages(sourceFolder),
+        )
+        assertEquals(
+            listOf(destKeep, destNew),
+            source.getCachedImages(destFolder),
+        )
+        assertTrue(dao.get(sourceFolder.toString())!!.cachedAtMs > 1L)
+        assertTrue(dao.get(destFolder.toString())!!.cachedAtMs > 1L)
+    }
+
+    @Test
+    fun applyMovedUris_missingDestRow_rebuildsDest() = runBlocking {
+        val sourceFolder = Uri.parse("content://tree/src")
+        val destFolder = Uri.parse(
+            "content://com.android.externalstorage.documents/tree/primary%3ADest",
+        )
+        val dao = FakeFolderImageCacheDao()
+        dao.put(
+            FolderImageCache(sourceFolder.toString(), "content://tree/src/a", 1L),
+        )
+        val source = DocumentFileImageSource(RuntimeEnvironment.getApplication(), dao)
+
+        source.applyMovedUris(
+            sourceFolder = sourceFolder,
+            destFolder = destFolder,
+            removedFromSource = emptyList(),
+            addedToDest = listOf(Uri.parse("content://tree/dest/new")),
+        )
+
+        assertEquals("", dao.get(destFolder.toString())!!.imageUris)
     }
 }

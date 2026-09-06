@@ -31,6 +31,13 @@ private class FakeImageSource(private val imagesByFolder: Map<String, List<Uri>>
         listImages(folderUri).let { if (it.isEmpty()) null else it.random() }
 
     override suspend fun rebuildCache(folderUri: Uri): List<Uri> = listImages(folderUri)
+
+    override suspend fun applyMovedUris(
+        sourceFolder: Uri,
+        destFolder: Uri,
+        removedFromSource: List<Uri>,
+        addedToDest: List<Uri>,
+    ) = Unit
 }
 
 @RunWith(RobolectricTestRunner::class)

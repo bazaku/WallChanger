@@ -48,8 +48,18 @@ class ImageMover(
             if (!coroutineContext.isActive) break
             items += moveOne(image, sourceFolder, destFolder, sourceMeta, destNames)
         }
-        imageSource.rebuildCache(sourceFolder)
-        imageSource.rebuildCache(destFolder)
+        imageSource.applyMovedUris(
+            sourceFolder,
+            destFolder,
+            items.mapNotNull { item ->
+                item.sourceUri.takeIf { item.outcome == MoveOutcome.MOVED }
+            },
+            items.mapNotNull { item ->
+                item.destUri.takeIf {
+                    item.outcome == MoveOutcome.MOVED || item.outcome == MoveOutcome.LEFTOVER_DUPLICATE
+                }
+            },
+        )
         for (item in items) {
             val destUri = item.destUri ?: continue
             if (item.outcome == MoveOutcome.FAILED) continue
@@ -121,18 +131,32 @@ class ImageMover(
         val sourceAuth = documents.authority(image)
         val destAuth = documents.authority(destFolder)
         val sameAuthority = sourceAuth != null && sourceAuth == destAuth
-        if (!renameRequired && sameAuthority) {
-            val moved = documents.moveDocument(image, sourceFolder, destFolder)
-            if (moved != null) {
-                return MoveItemResult(
-                    sourceUri = image,
-                    destUri = moved,
-                    outcome = MoveOutcome.MOVED,
-                    message = "Moved",
-                )
+        var document = image
+        if (sameAuthority) {
+            if (renameRequired) {
+                val renamed = documents.renameDocument(image, chosen)
+                if (renamed != null) {
+                    document = renamed
+                }
+            }
+            val canMove = !renameRequired || document != image
+            if (canMove) {
+                val moved = documents.moveDocument(document, sourceFolder, destFolder)
+                if (moved != null) {
+                    return MoveItemResult(
+                        sourceUri = image,
+                        destUri = moved,
+                        outcome = MoveOutcome.MOVED,
+                        message = "Moved",
+                    )
+                }
+                if (document != image) {
+                    val restored = documents.renameDocument(document, meta.displayName)
+                    document = restored ?: document
+                }
             }
         }
-        return copyDelete(image, destFolder, meta, chosen)
+        return copyDelete(document, destFolder, meta, chosen)
     }
 
     private fun copyDelete(

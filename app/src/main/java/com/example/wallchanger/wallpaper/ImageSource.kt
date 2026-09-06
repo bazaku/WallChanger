@@ -16,6 +16,12 @@ interface ImageSource {
     suspend fun getCachedImages(folderUri: Uri): List<Uri>
     suspend fun pickRandomImage(folderUri: Uri): Uri?
     suspend fun rebuildCache(folderUri: Uri): List<Uri>
+    suspend fun applyMovedUris(
+        sourceFolder: Uri,
+        destFolder: Uri,
+        removedFromSource: List<Uri>,
+        addedToDest: List<Uri>,
+    )
 }
 
 class DocumentFileImageSource(
@@ -52,6 +58,37 @@ class DocumentFileImageSource(
     }
 
     override suspend fun rebuildCache(folderUri: Uri): List<Uri> = refreshCache(folderUri)
+
+    override suspend fun applyMovedUris(
+        sourceFolder: Uri,
+        destFolder: Uri,
+        removedFromSource: List<Uri>,
+        addedToDest: List<Uri>,
+    ) {
+        patchOrRebuild(sourceFolder, remove = removedFromSource, add = emptyList())
+        patchOrRebuild(destFolder, remove = emptyList(), add = addedToDest)
+    }
+
+    private suspend fun patchOrRebuild(folderUri: Uri, remove: List<Uri>, add: List<Uri>) {
+        val cached = cacheDao.get(folderUri.toString())
+        if (cached == null) {
+            rebuildCache(folderUri)
+            return
+        }
+        val next = decode(cached.imageUris).toMutableList()
+        val removeSet = remove.map { it.toString() }.toSet()
+        next.removeAll { it.toString() in removeSet }
+        for (uri in add) {
+            if (next.none { it.toString() == uri.toString() }) next += uri
+        }
+        cacheDao.put(
+            FolderImageCache(
+                folderUri.toString(),
+                encode(next),
+                System.currentTimeMillis(),
+            ),
+        )
+    }
 
     private suspend fun refreshCache(folderUri: Uri): List<Uri> {
         val images = listImages(folderUri)

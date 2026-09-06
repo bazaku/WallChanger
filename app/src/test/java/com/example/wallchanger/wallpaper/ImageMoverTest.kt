@@ -27,6 +27,10 @@ private class FakeDocumentsGateway : DocumentsGateway {
     var childDisplayNamesThrows: Exception? = null
     var childDisplayNamesCalls = 0
     var documentMetaCalls = 0
+    var renameResult: Uri? = Uri.parse("content://com.android.externalstorage.documents/document/renamed")
+    var restoreResult: Uri? = null
+    var renameThrows: Exception? = null
+    val renameCalls = mutableListOf<Pair<Uri, String>>()
 
     override fun authority(uri: Uri): String? = uri.authority
 
@@ -50,6 +54,13 @@ private class FakeDocumentsGateway : DocumentsGateway {
         return moveResult
     }
 
+    override fun renameDocument(documentUri: Uri, displayName: String): Uri? {
+        renameThrows?.let { throw it }
+        renameCalls += documentUri to displayName
+        if (renameCalls.size > 1) return restoreResult ?: documentUri
+        return renameResult
+    }
+
     override fun createDocument(parentTree: Uri, mimeType: String, displayName: String): Uri? {
         createNames += displayName
         destNames += displayName
@@ -66,6 +77,7 @@ private class FakeDocumentsGateway : DocumentsGateway {
 
 private class RecordingImageSource : ImageSource {
     val rebuilt = mutableListOf<String>()
+    val patches = mutableListOf<MovedUrisPatch>()
     override fun listImages(folderUri: Uri) = emptyList<Uri>()
     override suspend fun getCachedImages(folderUri: Uri) = emptyList<Uri>()
     override suspend fun pickRandomImage(folderUri: Uri) = null
@@ -73,7 +85,28 @@ private class RecordingImageSource : ImageSource {
         rebuilt += folderUri.toString()
         return emptyList()
     }
+
+    override suspend fun applyMovedUris(
+        sourceFolder: Uri,
+        destFolder: Uri,
+        removedFromSource: List<Uri>,
+        addedToDest: List<Uri>,
+    ) {
+        patches += MovedUrisPatch(
+            sourceFolder.toString(),
+            destFolder.toString(),
+            removedFromSource,
+            addedToDest,
+        )
+    }
 }
+
+private data class MovedUrisPatch(
+    val sourceFolder: String,
+    val destFolder: String,
+    val removedFromSource: List<Uri>,
+    val addedToDest: List<Uri>,
+)
 
 @RunWith(RobolectricTestRunner::class)
 class ImageMoverTest {
@@ -100,7 +133,7 @@ class ImageMoverTest {
         assertEquals(listOf(image), documents.moveCalls)
         assertTrue(documents.createNames.isEmpty())
         assertEquals(MoveOutcome.MOVED, result.items.single().outcome)
-        assertEquals(setOf(source.toString(), dest.toString()), images.rebuilt.toSet())
+        assertEquals(1, images.patches.size)
     }
 
     @Test
@@ -118,18 +151,82 @@ class ImageMoverTest {
     }
 
     @Test
-    fun move_nameCollision_usesCopyDeleteWithPhoto1() = runBlocking {
+    fun move_sameAuthorityNameCollision_renamesThenMoves() = runBlocking {
         val source = Uri.parse("content://com.android.externalstorage.documents/tree/src")
         val dest = Uri.parse("content://com.android.externalstorage.documents/tree/dest")
         val image = Uri.parse("content://com.android.externalstorage.documents/document/photo")
+        val renamed = Uri.parse("content://com.android.externalstorage.documents/document/renamed")
+        val documents = FakeDocumentsGateway().apply {
+            destNames.add("photo.jpg")
+            renameResult = renamed
+            moveResult = Uri.parse("content://com.android.externalstorage.documents/document/moved")
+        }
+        val (mover, _) = mover(documents)
+
+        val result = mover.move(listOf(image), source, dest)
+
+        assertEquals(listOf(image to "photo (1).jpg"), documents.renameCalls)
+        assertEquals(listOf(renamed), documents.moveCalls)
+        assertTrue(documents.createNames.isEmpty())
+        assertEquals(MoveOutcome.MOVED, result.items.single().outcome)
+        assertEquals(documents.moveResult, result.items.single().destUri)
+    }
+
+    @Test
+    fun move_differentAuthorityNameCollision_doesNotRename_usesCopyDelete() = runBlocking {
         val documents = FakeDocumentsGateway().apply { destNames.add("photo.jpg") }
+        val (mover, _) = mover(documents)
+
+        mover.move(listOf(photo), sourceFolder, destFolder)
+
+        assertTrue(documents.renameCalls.isEmpty())
+        assertTrue(documents.moveCalls.isEmpty())
+        assertEquals(listOf("photo (1).jpg"), documents.createNames)
+        assertEquals("photo (1).jpg", uniqueDisplayName("photo.jpg", setOf("photo.jpg")))
+    }
+
+    @Test
+    fun move_renameReturnsNull_copyDeletesOriginal() = runBlocking {
+        val source = Uri.parse("content://com.android.externalstorage.documents/tree/src")
+        val dest = Uri.parse("content://com.android.externalstorage.documents/tree/dest")
+        val image = Uri.parse("content://com.android.externalstorage.documents/document/photo")
+        val documents = FakeDocumentsGateway().apply {
+            destNames.add("photo.jpg")
+            renameResult = null
+        }
         val (mover, _) = mover(documents)
 
         mover.move(listOf(image), source, dest)
 
+        assertEquals(listOf(image to "photo (1).jpg"), documents.renameCalls)
         assertTrue(documents.moveCalls.isEmpty())
         assertEquals(listOf("photo (1).jpg"), documents.createNames)
-        assertEquals("photo (1).jpg", uniqueDisplayName("photo.jpg", setOf("photo.jpg")))
+        assertTrue(documents.deleted.contains(image))
+    }
+
+    @Test
+    fun move_renameOkMoveFails_renamesBackThenCopyDeletesOriginal() = runBlocking {
+        val source = Uri.parse("content://com.android.externalstorage.documents/tree/src")
+        val dest = Uri.parse("content://com.android.externalstorage.documents/tree/dest")
+        val image = Uri.parse("content://com.android.externalstorage.documents/document/photo")
+        val renamed = Uri.parse("content://com.android.externalstorage.documents/document/renamed")
+        val documents = FakeDocumentsGateway().apply {
+            destNames.add("photo.jpg")
+            renameResult = renamed
+            restoreResult = image
+            moveResult = null
+        }
+        val (mover, _) = mover(documents)
+
+        mover.move(listOf(image), source, dest)
+
+        assertEquals(
+            listOf(image to "photo (1).jpg", renamed to "photo.jpg"),
+            documents.renameCalls,
+        )
+        assertEquals(listOf(renamed), documents.moveCalls)
+        assertEquals(listOf("photo (1).jpg"), documents.createNames)
+        assertTrue(documents.deleted.contains(image))
     }
 
     @Test
@@ -157,13 +254,34 @@ class ImageMoverTest {
     }
 
     @Test
-    fun move_rebuildsSourceAndDestCaches() = runBlocking {
-        val documents = FakeDocumentsGateway()
+    fun move_patchesCachesFromBatchResult() = runBlocking {
+        val destUri = Uri.parse("content://com.dest/created")
+        val documents = FakeDocumentsGateway().apply { createdUri = destUri }
         val (mover, images) = mover(documents)
 
         mover.move(listOf(photo), sourceFolder, destFolder)
 
-        assertEquals(listOf(sourceFolder.toString(), destFolder.toString()), images.rebuilt)
+        assertTrue(images.rebuilt.isEmpty())
+        assertEquals(1, images.patches.size)
+        assertEquals(sourceFolder.toString(), images.patches.single().sourceFolder)
+        assertEquals(destFolder.toString(), images.patches.single().destFolder)
+        assertEquals(listOf(photo), images.patches.single().removedFromSource)
+        assertEquals(listOf(destUri), images.patches.single().addedToDest)
+    }
+
+    @Test
+    fun move_leftoverDuplicate_keepsSourceUri_addsDestUri() = runBlocking {
+        val destUri = Uri.parse("content://com.dest/created")
+        val documents = FakeDocumentsGateway().apply {
+            createdUri = destUri
+            deleteSourceSucceeds = false
+        }
+        val (mover, images) = mover(documents)
+
+        mover.move(listOf(photo), sourceFolder, destFolder)
+
+        assertTrue(images.patches.single().removedFromSource.isEmpty())
+        assertEquals(listOf(destUri), images.patches.single().addedToDest)
     }
 
     @Test
