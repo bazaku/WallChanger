@@ -51,4 +51,14 @@ class AppNavigationTest {
 
         composeRule.onNodeWithText("Settings").assertIsDisplayed()
     }
+
+    @Test
+    fun settingsScreenShowsWallpaperRotationOptions() {
+        composeRule.setContent {
+            SettingsScreen()
+        }
+
+        composeRule.onNodeWithText("Change wallpaper on unlock").assertIsDisplayed()
+        composeRule.onNodeWithText("Auto change wallpaper every hour").assertIsDisplayed()
+    }
 }

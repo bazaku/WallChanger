@@ -14,6 +14,10 @@ class HourlyRotationScheduler(
         cancelAlarm()
     }
 
+    fun sync(enabled: Boolean) {
+        if (enabled) arm() else cancel()
+    }
+
     companion object {
         const val INTERVAL_MS = 3_600_000L
     }

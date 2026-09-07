@@ -57,6 +57,36 @@ class HourlyRotationSchedulerTest {
         assertEquals(1, alarms.cancelCount)
     }
 
+    @Test
+    fun sync_whenEnabled_armsAlarm() {
+        val alarms = FakeAlarms()
+        val scheduler = HourlyRotationScheduler(
+            setAlarm = alarms::set,
+            cancelAlarm = alarms::cancel,
+            elapsedRealtimeMs = { 10_000L },
+        )
+
+        scheduler.sync(enabled = true)
+
+        assertEquals(listOf(10_000L + HourlyRotationScheduler.INTERVAL_MS), alarms.setCalls)
+        assertEquals(0, alarms.cancelCount)
+    }
+
+    @Test
+    fun sync_whenDisabled_cancelsAlarm() {
+        val alarms = FakeAlarms()
+        val scheduler = HourlyRotationScheduler(
+            setAlarm = alarms::set,
+            cancelAlarm = alarms::cancel,
+            elapsedRealtimeMs = { 10_000L },
+        )
+
+        scheduler.sync(enabled = false)
+
+        assertEquals(emptyList<Long>(), alarms.setCalls)
+        assertEquals(1, alarms.cancelCount)
+    }
+
     private class FakeAlarms {
         val setCalls = mutableListOf<Long>()
         var cancelCount = 0

@@ -28,6 +28,7 @@ import com.example.wallchanger.wallpaper.DocumentFileImageSource
 import com.example.wallchanger.wallpaper.HourlyRotationScheduler
 import com.example.wallchanger.wallpaper.LastWallpaperStore
 import com.example.wallchanger.wallpaper.WallpaperUpdater
+import com.example.wallchanger.wallpaper.WallpaperSettingsStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -48,6 +49,7 @@ class WallChangerWallpaperService : WallpaperService() {
         private val mainHandler = Handler(Looper.getMainLooper())
 
         private val lastWallpaperStore = LastWallpaperStore(this@WallChangerWallpaperService)
+        private val wallpaperSettings = WallpaperSettingsStore(this@WallChangerWallpaperService)
         private val wallpaperUpdater = WallpaperUpdater(
             folderProvider = FolderRepository(
                 AppDatabase.getInstance(this@WallChangerWallpaperService).folderDao(),
@@ -63,6 +65,7 @@ class WallChangerWallpaperService : WallpaperService() {
         private var currentBitmap: Bitmap? = null
         private var currentColors: WallpaperColors? = null
         private var rotateRequestListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
+        private var settingsChangeListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
         private var receiverRegistered = false
         private val alarmManager: AlarmManager = getSystemService(AlarmManager::class.java)
 
@@ -89,13 +92,19 @@ class WallChangerWallpaperService : WallpaperService() {
 
         private val userPresentReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                if (intent.action == Intent.ACTION_USER_PRESENT) rotate()
+                if (intent.action == Intent.ACTION_USER_PRESENT &&
+                    wallpaperSettings.changeOnUnlockEnabled
+                ) {
+                    rotate()
+                }
             }
         }
 
         private val rotateDueReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                if (intent.action == ACTION_ROTATE_DUE) rotate()
+                if (intent.action == ACTION_ROTATE_DUE && wallpaperSettings.hourlyChangeEnabled) {
+                    rotate()
+                }
             }
         }
 
@@ -116,9 +125,12 @@ class WallChangerWallpaperService : WallpaperService() {
             }
 
             rotateRequestListener = lastWallpaperStore.registerRotateRequestListener { rotate() }
+            settingsChangeListener = wallpaperSettings.registerChangeListener {
+                hourlyScheduler.sync(wallpaperSettings.hourlyChangeEnabled)
+            }
 
             lastWallpaperStore.get()?.let { uri -> drawExisting(uri) }
-            hourlyScheduler.arm()
+            hourlyScheduler.sync(wallpaperSettings.hourlyChangeEnabled)
         }
 
         override fun onSurfaceCreated(holder: SurfaceHolder) {
@@ -138,6 +150,7 @@ class WallChangerWallpaperService : WallpaperService() {
                 receiverRegistered = false
             }
             rotateRequestListener?.let { lastWallpaperStore.unregisterRotateRequestListener(it) }
+            settingsChangeListener?.let { wallpaperSettings.unregisterChangeListener(it) }
             hourlyScheduler.cancel()
             scope.cancel()
             super.onDestroy()
@@ -192,7 +205,7 @@ class WallChangerWallpaperService : WallpaperService() {
                     currentBitmap = nextBitmap
                     updateColors(nextBitmap)
                 } finally {
-                    hourlyScheduler.arm()
+                    hourlyScheduler.sync(wallpaperSettings.hourlyChangeEnabled)
                 }
             }
         }

@@ -135,14 +135,14 @@ private fun MoveDestFolderCell(
         )
         Text(
             text = folder.displayName,
-            color = Color.White,
+            color = MaterialTheme.colorScheme.onSurface,
             style = MaterialTheme.typography.labelSmall,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .fillMaxWidth()
-                .background(Color.Black.copy(alpha = 0.35f))
+                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.35f))
                 .padding(horizontal = 6.dp, vertical = 4.dp),
         )
     }

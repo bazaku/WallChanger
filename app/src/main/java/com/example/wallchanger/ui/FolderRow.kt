@@ -126,17 +126,20 @@ fun FolderRow(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color.Black.copy(alpha = 0.35f))
+                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.35f))
                     .padding(horizontal = 8.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(modifier = Modifier.padding(end = 8.dp)) {
-                    Text(folderRowTitle(folder, cachedImages.size), color = Color.White)
+                    Text(
+                        folderRowTitle(folder, cachedImages.size),
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
                     folderRowSubtitle(folder)?.let { subtitle ->
                         Text(
                             subtitle,
-                            color = Color.White.copy(alpha = 0.8f),
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }
