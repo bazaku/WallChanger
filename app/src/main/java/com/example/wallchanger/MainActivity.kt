@@ -9,7 +9,7 @@ import androidx.compose.ui.Modifier
 import com.example.wallchanger.data.AndroidUriPermissionManager
 import com.example.wallchanger.data.AppDatabase
 import com.example.wallchanger.data.FolderRepository
-import com.example.wallchanger.ui.FolderListScreen
+import com.example.wallchanger.ui.AppNavigation
 import com.example.wallchanger.ui.FolderListViewModel
 import com.example.wallchanger.ui.theme.WallChangerTheme
 import com.example.wallchanger.wallpaper.DocumentFileImageSource
@@ -41,7 +41,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             WallChangerTheme {
-                FolderListScreen(
+                AppNavigation(
                     viewModel = viewModel,
                     lastWallpaperStore = lastWallpaperStore,
                     modifier = Modifier.fillMaxSize(),

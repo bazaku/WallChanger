@@ -49,6 +49,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.wallchanger.data.WatchedFolder
 import com.example.wallchanger.data.moveDestinations
@@ -63,6 +64,8 @@ internal fun visibleFolders(
     pendingRemoval: Set<String>,
 ): List<WatchedFolder> = folders.filterNot { it.uri in pendingRemoval }.sortedBy { it.displayName }
 
+internal fun isTopLevelFolderRoute(route: String?): Boolean = route == "list"
+
 private fun existingWallpaperFolderUri(context: android.content.Context, store: LastWallpaperStore): String? {
     if (existingWallpaperUri(context, store) == null) return null
     return store.getFolderUri()
@@ -76,8 +79,10 @@ fun FolderListScreen(
     viewModel: FolderListViewModel,
     lastWallpaperStore: LastWallpaperStore,
     modifier: Modifier = Modifier,
+    onTopLevelRouteChanged: (Boolean) -> Unit = {},
 ) {
     val navController = rememberNavController()
+    val currentBackStackEntry by navController.currentBackStackEntryAsState()
     val folders by viewModel.folders.collectAsState()
     val context = LocalContext.current
     // Route args must be primitives; the selected folder/images ride here instead.
@@ -89,6 +94,12 @@ fun FolderListScreen(
     var pendingWriteFolder by remember { mutableStateOf<WatchedFolder?>(null) }
     var writeGrantTick by remember { mutableStateOf(0) }
     var writeGrantRequest by remember { mutableStateOf(0) }
+
+    LaunchedEffect(currentBackStackEntry?.destination?.route) {
+        currentBackStackEntry?.destination?.route?.let { route ->
+            onTopLevelRouteChanged(isTopLevelFolderRoute(route))
+        }
+    }
 
     val regrantLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocumentTree(),
@@ -255,9 +266,8 @@ private fun FolderListContent(
         viewModel.addFolder(uri, displayName)
     }
 
-    WallpaperBackdrop(lastWallpaperStore = lastWallpaperStore, modifier = modifier) {
-        Scaffold(
-        modifier = Modifier.fillMaxSize(),
+    Scaffold(
+        modifier = modifier,
         containerColor = Color.Transparent,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
@@ -318,7 +328,6 @@ private fun FolderListContent(
                 }
             }
         }
-    }
     }
 
     if (showEnableDialog) {

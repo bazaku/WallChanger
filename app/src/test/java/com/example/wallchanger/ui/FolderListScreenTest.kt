@@ -25,6 +25,13 @@ class FolderListScreenTest {
         )
     }
 
+    @Test
+    fun isTopLevelFolderRoute_onlyMatchesListRoute() {
+        assertEquals(true, isTopLevelFolderRoute("list"))
+        assertEquals(false, isTopLevelFolderRoute("preview"))
+        assertEquals(false, isTopLevelFolderRoute(null))
+    }
+
     private fun folder(uri: String, displayName: String) =
         WatchedFolder(uri = uri, displayName = displayName)
 }
