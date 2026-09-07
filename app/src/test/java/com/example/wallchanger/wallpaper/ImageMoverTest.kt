@@ -126,14 +126,13 @@ class ImageMoverTest {
         val dest = Uri.parse("content://com.android.externalstorage.documents/tree/dest")
         val image = Uri.parse("content://com.android.externalstorage.documents/document/photo")
         val documents = FakeDocumentsGateway()
-        val (mover, images) = mover(documents)
+        val (mover, _) = mover(documents)
 
         val result = mover.move(listOf(image), source, dest)
 
         assertEquals(listOf(image), documents.moveCalls)
         assertTrue(documents.createNames.isEmpty())
         assertEquals(MoveOutcome.MOVED, result.items.single().outcome)
-        assertEquals(1, images.patches.size)
     }
 
     @Test
@@ -254,23 +253,19 @@ class ImageMoverTest {
     }
 
     @Test
-    fun move_patchesCachesFromBatchResult() = runBlocking {
+    fun move_rebuildsSourceAndDestinationCaches() = runBlocking {
         val destUri = Uri.parse("content://com.dest/created")
         val documents = FakeDocumentsGateway().apply { createdUri = destUri }
         val (mover, images) = mover(documents)
 
         mover.move(listOf(photo), sourceFolder, destFolder)
 
-        assertTrue(images.rebuilt.isEmpty())
-        assertEquals(1, images.patches.size)
-        assertEquals(sourceFolder.toString(), images.patches.single().sourceFolder)
-        assertEquals(destFolder.toString(), images.patches.single().destFolder)
-        assertEquals(listOf(photo), images.patches.single().removedFromSource)
-        assertEquals(listOf(destUri), images.patches.single().addedToDest)
+        assertEquals(listOf(sourceFolder.toString(), destFolder.toString()), images.rebuilt)
+        assertTrue(images.patches.isEmpty())
     }
 
     @Test
-    fun move_leftoverDuplicate_keepsSourceUri_addsDestUri() = runBlocking {
+    fun move_leftoverDuplicate_rebuildsBothCaches() = runBlocking {
         val destUri = Uri.parse("content://com.dest/created")
         val documents = FakeDocumentsGateway().apply {
             createdUri = destUri
@@ -280,8 +275,8 @@ class ImageMoverTest {
 
         mover.move(listOf(photo), sourceFolder, destFolder)
 
-        assertTrue(images.patches.single().removedFromSource.isEmpty())
-        assertEquals(listOf(destUri), images.patches.single().addedToDest)
+        assertEquals(listOf(sourceFolder.toString(), destFolder.toString()), images.rebuilt)
+        assertTrue(images.patches.isEmpty())
     }
 
     @Test

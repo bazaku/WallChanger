@@ -48,18 +48,8 @@ class ImageMover(
             if (!coroutineContext.isActive) break
             items += moveOne(image, sourceFolder, destFolder, sourceMeta, destNames)
         }
-        imageSource.applyMovedUris(
-            sourceFolder,
-            destFolder,
-            items.mapNotNull { item ->
-                item.sourceUri.takeIf { item.outcome == MoveOutcome.MOVED }
-            },
-            items.mapNotNull { item ->
-                item.destUri.takeIf {
-                    item.outcome == MoveOutcome.MOVED || item.outcome == MoveOutcome.LEFTOVER_DUPLICATE
-                }
-            },
-        )
+        imageSource.rebuildCache(sourceFolder)
+        imageSource.rebuildCache(destFolder)
         for (item in items) {
             val destUri = item.destUri ?: continue
             if (item.outcome == MoveOutcome.FAILED) continue
