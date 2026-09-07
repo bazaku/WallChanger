@@ -23,9 +23,10 @@ import androidx.compose.ui.platform.LocalContext
 import coil.compose.AsyncImage
 
 internal fun viewImageIntent(uri: Uri): Intent =
-    Intent(Intent.ACTION_VIEW)
+    Intent(Intent.ACTION_EDIT)
         .setDataAndType(uri, "image/*")
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
 
 @Composable
 fun FullscreenImageScreen(
