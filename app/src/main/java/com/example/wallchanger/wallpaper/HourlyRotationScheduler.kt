@@ -4,9 +4,8 @@ class HourlyRotationScheduler(
     private val setAlarm: (triggerAtElapsedMs: Long) -> Unit,
     private val cancelAlarm: () -> Unit,
     private val elapsedRealtimeMs: () -> Long,
-    private val intervalMs: Long = INTERVAL_MS,
 ) {
-    fun arm() {
+    fun arm(intervalMs: Long) {
         setAlarm(elapsedRealtimeMs() + intervalMs)
     }
 
@@ -14,8 +13,8 @@ class HourlyRotationScheduler(
         cancelAlarm()
     }
 
-    fun sync(enabled: Boolean) {
-        if (enabled) arm() else cancel()
+    fun sync(intervalMs: Long) {
+        if (intervalMs > 0L) arm(intervalMs) else cancel()
     }
 
     companion object {

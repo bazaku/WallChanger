@@ -28,6 +28,7 @@ import com.example.wallchanger.wallpaper.DocumentFileImageSource
 import com.example.wallchanger.wallpaper.HourlyRotationScheduler
 import com.example.wallchanger.wallpaper.LastWallpaperStore
 import com.example.wallchanger.wallpaper.WallpaperUpdater
+import com.example.wallchanger.wallpaper.WallpaperChangeInterval
 import com.example.wallchanger.wallpaper.WallpaperSettingsStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -102,7 +103,9 @@ class WallChangerWallpaperService : WallpaperService() {
 
         private val rotateDueReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                if (intent.action == ACTION_ROTATE_DUE && wallpaperSettings.hourlyChangeEnabled) {
+                if (intent.action == ACTION_ROTATE_DUE &&
+                    wallpaperSettings.wallpaperChangeInterval != WallpaperChangeInterval.OFF
+                ) {
                     rotate()
                 }
             }
@@ -126,11 +129,11 @@ class WallChangerWallpaperService : WallpaperService() {
 
             rotateRequestListener = lastWallpaperStore.registerRotateRequestListener { rotate() }
             settingsChangeListener = wallpaperSettings.registerChangeListener {
-                hourlyScheduler.sync(wallpaperSettings.hourlyChangeEnabled)
+                hourlyScheduler.sync(wallpaperSettings.wallpaperChangeInterval.durationMs)
             }
 
             lastWallpaperStore.get()?.let { uri -> drawExisting(uri) }
-            hourlyScheduler.sync(wallpaperSettings.hourlyChangeEnabled)
+            hourlyScheduler.sync(wallpaperSettings.wallpaperChangeInterval.durationMs)
         }
 
         override fun onSurfaceCreated(holder: SurfaceHolder) {
@@ -205,7 +208,7 @@ class WallChangerWallpaperService : WallpaperService() {
                     currentBitmap = nextBitmap
                     updateColors(nextBitmap)
                 } finally {
-                    hourlyScheduler.sync(wallpaperSettings.hourlyChangeEnabled)
+                    hourlyScheduler.sync(wallpaperSettings.wallpaperChangeInterval.durationMs)
                 }
             }
         }

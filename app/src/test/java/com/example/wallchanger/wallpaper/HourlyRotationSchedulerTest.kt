@@ -5,7 +5,7 @@ import org.junit.Test
 
 class HourlyRotationSchedulerTest {
     @Test
-    fun arm_schedulesAlarmOneIntervalAhead() {
+    fun arm_schedulesAlarmOneSelectedIntervalAhead() {
         val alarms = FakeAlarms()
         var now = 10_000L
         val scheduler = HourlyRotationScheduler(
@@ -14,9 +14,9 @@ class HourlyRotationSchedulerTest {
             elapsedRealtimeMs = { now },
         )
 
-        scheduler.arm()
+        scheduler.arm(intervalMs = 10 * 60_000L)
 
-        assertEquals(listOf(10_000L + HourlyRotationScheduler.INTERVAL_MS), alarms.setCalls)
+        assertEquals(listOf(10_000L + 10 * 60_000L), alarms.setCalls)
     }
 
     @Test
@@ -29,14 +29,14 @@ class HourlyRotationSchedulerTest {
             elapsedRealtimeMs = { now },
         )
 
-        scheduler.arm()
+        scheduler.arm(intervalMs = 15 * 60_000L)
         now += 5 * 60_000L
-        scheduler.arm()
+        scheduler.arm(intervalMs = 15 * 60_000L)
 
         assertEquals(
             listOf(
-                10_000L + HourlyRotationScheduler.INTERVAL_MS,
-                10_000L + 5 * 60_000L + HourlyRotationScheduler.INTERVAL_MS,
+                10_000L + 15 * 60_000L,
+                10_000L + 5 * 60_000L + 15 * 60_000L,
             ),
             alarms.setCalls,
         )
@@ -51,7 +51,7 @@ class HourlyRotationSchedulerTest {
             elapsedRealtimeMs = { 0L },
         )
 
-        scheduler.arm()
+        scheduler.arm(intervalMs = HourlyRotationScheduler.INTERVAL_MS)
         scheduler.cancel()
 
         assertEquals(1, alarms.cancelCount)
@@ -66,7 +66,7 @@ class HourlyRotationSchedulerTest {
             elapsedRealtimeMs = { 10_000L },
         )
 
-        scheduler.sync(enabled = true)
+        scheduler.sync(intervalMs = HourlyRotationScheduler.INTERVAL_MS)
 
         assertEquals(listOf(10_000L + HourlyRotationScheduler.INTERVAL_MS), alarms.setCalls)
         assertEquals(0, alarms.cancelCount)
@@ -81,7 +81,7 @@ class HourlyRotationSchedulerTest {
             elapsedRealtimeMs = { 10_000L },
         )
 
-        scheduler.sync(enabled = false)
+        scheduler.sync(intervalMs = 0L)
 
         assertEquals(emptyList<Long>(), alarms.setCalls)
         assertEquals(1, alarms.cancelCount)

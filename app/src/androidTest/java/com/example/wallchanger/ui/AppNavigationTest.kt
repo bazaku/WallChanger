@@ -59,6 +59,7 @@ class AppNavigationTest {
         }
 
         composeRule.onNodeWithText("Change wallpaper on unlock").assertIsDisplayed()
-        composeRule.onNodeWithText("Auto change wallpaper every hour").assertIsDisplayed()
+        composeRule.onNodeWithText("Auto change wallpaper").assertIsDisplayed()
+        composeRule.onNodeWithText("1 hour").assertIsDisplayed()
     }
 }

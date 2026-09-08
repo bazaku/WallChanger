@@ -3,7 +3,7 @@ package com.example.wallchanger.wallpaper
 import android.content.Context
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
+import org.junit.Assert.assertSame
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -24,24 +24,23 @@ class WallpaperSettingsStoreTest {
     }
 
     @Test
-    fun newStore_defaultsBothSettingsToEnabled() {
+    fun newStore_defaultsToOneHourRotation() {
         val store = WallpaperSettingsStore(context)
 
-        assertTrue(store.changeOnUnlockEnabled)
-        assertTrue(store.hourlyChangeEnabled)
+        assertSame(WallpaperChangeInterval.ONE_HOUR, store.wallpaperChangeInterval)
     }
 
     @Test
     fun settingsPersistAcrossStoreInstances() {
         WallpaperSettingsStore(context).apply {
             changeOnUnlockEnabled = false
-            hourlyChangeEnabled = false
+            wallpaperChangeInterval = WallpaperChangeInterval.FIFTEEN_MINUTES
         }
 
         val reloaded = WallpaperSettingsStore(context)
 
         assertFalse(reloaded.changeOnUnlockEnabled)
-        assertFalse(reloaded.hourlyChangeEnabled)
+        assertSame(WallpaperChangeInterval.FIFTEEN_MINUTES, reloaded.wallpaperChangeInterval)
     }
 
     @Test
@@ -50,9 +49,33 @@ class WallpaperSettingsStoreTest {
         var changes = 0
         val listener = store.registerChangeListener { changes++ }
 
-        store.hourlyChangeEnabled = false
+        store.wallpaperChangeInterval = WallpaperChangeInterval.OFF
 
         assertEquals(1, changes)
         store.unregisterChangeListener(listener)
+    }
+
+    @Test
+    fun legacyHourlySettingMigratesToEquivalentInterval() {
+        context.getSharedPreferences("wallpaper_settings", Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean("hourly_change", false)
+            .commit()
+
+        assertSame(
+            WallpaperChangeInterval.OFF,
+            WallpaperSettingsStore(context).wallpaperChangeInterval,
+        )
+
+        context.getSharedPreferences("wallpaper_settings", Context.MODE_PRIVATE)
+            .edit()
+            .clear()
+            .putBoolean("hourly_change", true)
+            .commit()
+
+        assertSame(
+            WallpaperChangeInterval.ONE_HOUR,
+            WallpaperSettingsStore(context).wallpaperChangeInterval,
+        )
     }
 }

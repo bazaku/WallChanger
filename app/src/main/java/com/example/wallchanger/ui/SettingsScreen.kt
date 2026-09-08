@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -23,7 +24,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.example.wallchanger.wallpaper.WallpaperChangeInterval
 import com.example.wallchanger.wallpaper.WallpaperSettingsStore
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -33,8 +36,8 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
     var changeOnUnlockEnabled by remember(settings) {
         mutableStateOf(settings.changeOnUnlockEnabled)
     }
-    var hourlyChangeEnabled by remember(settings) {
-        mutableStateOf(settings.hourlyChangeEnabled)
+    var wallpaperChangeInterval by remember(settings) {
+        mutableStateOf(settings.wallpaperChangeInterval)
     }
 
     Scaffold(
@@ -70,15 +73,49 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                     settings.changeOnUnlockEnabled = enabled
                 },
             )
-            WallpaperSettingRow(
-                label = "Auto change wallpaper every hour",
-                checked = hourlyChangeEnabled,
-                onCheckedChange = { enabled ->
-                    hourlyChangeEnabled = enabled
-                    settings.hourlyChangeEnabled = enabled
+            WallpaperIntervalSetting(
+                selectedInterval = wallpaperChangeInterval,
+                onIntervalSelected = { interval ->
+                    wallpaperChangeInterval = interval
+                    settings.wallpaperChangeInterval = interval
                 },
             )
         }
+    }
+}
+
+@Composable
+private fun WallpaperIntervalSetting(
+    selectedInterval: WallpaperChangeInterval,
+    onIntervalSelected: (WallpaperChangeInterval) -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "Auto change wallpaper",
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = selectedInterval.label,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Slider(
+            value = selectedInterval.ordinal.toFloat(),
+            onValueChange = { value ->
+                onIntervalSelected(WallpaperChangeInterval.entries[value.roundToInt()])
+            },
+            valueRange = 0f..WallpaperChangeInterval.entries.lastIndex.toFloat(),
+            steps = WallpaperChangeInterval.entries.size - 2,
+        )
     }
 }
 
