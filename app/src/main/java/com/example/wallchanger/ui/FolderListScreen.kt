@@ -279,8 +279,9 @@ private fun FolderListContent(
                 actions = {
                     IconButton(onClick = {
                         viewModel.applyWallpaperNow { success ->
-                            val message = if (success) "Wallpaper changed" else "No changed"
-                            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                            if (!success) {
+                                Toast.makeText(context, "No changed", Toast.LENGTH_SHORT).show()
+                            }
                         }
                     }) {
                         Icon(Icons.Filled.Refresh, contentDescription = "Change wallpaper now")
