@@ -28,6 +28,7 @@ internal fun existingWallpaperUri(context: android.content.Context, store: LastW
 @Composable
 internal fun WallpaperBackdrop(
     lastWallpaperStore: LastWallpaperStore,
+    wallpaperAlpha: Float = 0.5f,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
@@ -58,7 +59,7 @@ internal fun WallpaperBackdrop(
                 model = uri,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                alpha = 0.5f,
+                alpha = wallpaperAlpha,
                 modifier = Modifier.matchParentSize(),
             )
         }

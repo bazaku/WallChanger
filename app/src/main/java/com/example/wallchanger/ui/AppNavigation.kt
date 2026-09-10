@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -27,6 +28,7 @@ enum class AppTab(
     val icon: ImageVector,
 ) {
     FOLDERS("Folders", Icons.Filled.Folder),
+    PREVIEW("Preview", Icons.Filled.Image),
     SETTINGS("Settings", Icons.Filled.Settings),
 }
 
@@ -39,9 +41,14 @@ fun AppNavigation(
     var selectedTabName by rememberSaveable { mutableStateOf(AppTab.FOLDERS.name) }
     var folderListIsTopLevel by rememberSaveable { mutableStateOf(true) }
     val selectedTab = AppTab.valueOf(selectedTabName)
-    val showBottomNavigation = selectedTab == AppTab.SETTINGS || folderListIsTopLevel
+    val showBottomNavigation =
+        selectedTab == AppTab.PREVIEW || selectedTab == AppTab.SETTINGS || folderListIsTopLevel
 
-    WallpaperBackdrop(lastWallpaperStore = lastWallpaperStore, modifier = modifier) {
+    WallpaperBackdrop(
+        lastWallpaperStore = lastWallpaperStore,
+        wallpaperAlpha = if (selectedTab == AppTab.PREVIEW) 1f else 0.5f,
+        modifier = modifier,
+    ) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
@@ -71,6 +78,11 @@ fun AppNavigation(
                         lastWallpaperStore = lastWallpaperStore,
                         modifier = Modifier.fillMaxSize(),
                         onTopLevelRouteChanged = { folderListIsTopLevel = it },
+                    )
+
+                    AppTab.PREVIEW -> PreviewScreen(
+                        onChangeWallpaper = { onResult -> viewModel.applyWallpaperNow(onResult) },
+                        modifier = Modifier.fillMaxSize(),
                     )
 
                     AppTab.SETTINGS -> SettingsScreen(modifier = Modifier.fillMaxSize())

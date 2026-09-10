@@ -25,7 +25,23 @@ class AppNavigationTest {
         }
 
         composeRule.onNodeWithText("Folders").assertIsDisplayed()
+        composeRule.onNodeWithText("Preview").assertIsDisplayed()
         composeRule.onNodeWithText("Settings").assertIsDisplayed()
+    }
+
+    @Test
+    fun selectingPreviewNotifiesTheSelectedTab() {
+        var selectedTab = AppTab.FOLDERS
+        composeRule.setContent {
+            AppNavigationBar(
+                selectedTab = selectedTab,
+                onTabSelected = { selectedTab = it },
+            )
+        }
+
+        composeRule.onNodeWithText("Preview").performClick()
+
+        assertEquals(AppTab.PREVIEW, selectedTab)
     }
 
     @Test
