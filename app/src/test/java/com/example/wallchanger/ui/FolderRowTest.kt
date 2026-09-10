@@ -1,11 +1,20 @@
 package com.example.wallchanger.ui
 
+import androidx.compose.ui.BiasAlignment
 import com.example.wallchanger.data.WatchedFolder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 class FolderRowTest {
+    @Test
+    fun folderRowImageAlignment_positionsCropAt25PercentFromTop() {
+        assertEquals(
+            BiasAlignment(0f, -0.5f),
+            folderRowImageAlignment(),
+        )
+    }
+
     @Test
     fun folderRowTitle_includesImageCount() {
         assertEquals(

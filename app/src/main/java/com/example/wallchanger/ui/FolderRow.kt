@@ -27,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -121,6 +122,7 @@ fun FolderRow(
                 model = previewImageUri,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
+                alignment = folderRowImageAlignment(),
                 modifier = Modifier.matchParentSize(),
             )
             Row(
@@ -150,6 +152,8 @@ fun FolderRow(
         }
     }
 }
+
+internal fun folderRowImageAlignment(): BiasAlignment = BiasAlignment(0f, -0.5f)
 
 internal fun isCurrentWallpaperFolder(folderUri: String, currentFolderUri: String?): Boolean =
     currentFolderUri != null && folderUri == currentFolderUri
