@@ -23,4 +23,18 @@ class ImagePreviewScreenTest {
     fun confirmMoveTitle_includesCountAndDestName() {
         assertEquals("Move 3 images to Cats?", confirmMoveTitle(3, "Cats"))
     }
+
+    @Test
+    fun updateDraggedSelection_selectsUri() {
+        val uri = "image-1"
+
+        assertEquals(setOf(uri), updateDraggedSelection(emptySet(), uri, select = true))
+    }
+
+    @Test
+    fun updateDraggedSelection_deselectsUri() {
+        val uri = "image-1"
+
+        assertEquals(emptySet<String>(), updateDraggedSelection(setOf(uri), uri, select = false))
+    }
 }

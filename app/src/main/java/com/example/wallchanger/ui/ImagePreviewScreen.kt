@@ -4,7 +4,9 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -44,15 +46,21 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import com.example.wallchanger.data.AppDatabase
 import com.example.wallchanger.data.WatchedFolder
 import com.example.wallchanger.data.moveDestinations
@@ -75,6 +83,22 @@ internal fun moveActionEnabled(selectedCount: Int): Boolean = selectedCount > 0
 
 internal fun confirmMoveTitle(selectedCount: Int, destDisplayName: String): String =
     "Move $selectedCount images to $destDisplayName?"
+
+internal fun <T> updateDraggedSelection(
+    selected: Set<T>,
+    uri: T,
+    select: Boolean,
+): Set<T> = if (select) selected + uri else selected - uri
+
+private fun LazyGridState.uriAt(position: Offset, images: List<Uri>): Uri? {
+    val item = layoutInfo.visibleItemsInfo.firstOrNull { info ->
+        position.x >= info.offset.x &&
+            position.x < info.offset.x + info.size.width &&
+            position.y >= info.offset.y &&
+            position.y < info.offset.y + info.size.height
+    }
+    return item?.index?.let(images::getOrNull)
+}
 
 private data class PendingMoveRetry(val images: List<Uri>, val dest: WatchedFolder)
 
@@ -121,6 +145,8 @@ fun ImagePreviewScreen(
     var moving by remember { mutableStateOf(false) }
     var pendingRetry by remember { mutableStateOf<PendingMoveRetry?>(null) }
     var handledGrantTick by remember { mutableIntStateOf(0) }
+    val gridState = rememberLazyGridState()
+    val latestSelected by rememberUpdatedState(selected)
 
     suspend fun loadImages(forceRebuild: Boolean): List<Uri> {
         val uris = withContext(Dispatchers.IO) {
@@ -278,7 +304,50 @@ fun ImagePreviewScreen(
         ) { innerPadding ->
             LazyVerticalGrid(
                 columns = GridCells.Fixed(3),
-                modifier = Modifier.fillMaxSize().padding(innerPadding),
+                state = gridState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .pointerInput(images, selecting) {
+                        var currentSelection = latestSelected
+                        var select = true
+                        val draggedUris = mutableSetOf<Uri>()
+                        val onDragStart: (Offset) -> Unit = { position ->
+                            val uri = gridState.uriAt(position, images)
+                            if (uri != null) {
+                                currentSelection = latestSelected
+                                select = uri !in currentSelection
+                                draggedUris.clear()
+                                onSelectingChange(true)
+                                currentSelection = updateDraggedSelection<Uri>(currentSelection, uri, select)
+                                onSelectedChange(currentSelection)
+                                draggedUris += uri
+                            }
+                        }
+                        val onDrag: (PointerInputChange, Offset) -> Unit = { change, _ ->
+                            change.consume()
+                            val uri = gridState.uriAt(change.position, images)
+                            if (uri != null && draggedUris.add(uri)) {
+                                currentSelection = updateDraggedSelection<Uri>(currentSelection, uri, select)
+                                onSelectedChange(currentSelection)
+                            }
+                        }
+                        if (selecting) {
+                            detectDragGestures(
+                                onDragStart = onDragStart,
+                                onDrag = onDrag,
+                                onDragEnd = {},
+                                onDragCancel = {},
+                            )
+                        } else {
+                            detectDragGesturesAfterLongPress(
+                                onDragStart = onDragStart,
+                                onDrag = onDrag,
+                                onDragEnd = {},
+                                onDragCancel = {},
+                            )
+                        }
+                    },
             ) {
                 itemsIndexed(images) { index, uri ->
                     val isSelected = uri in selected
@@ -287,7 +356,7 @@ fun ImagePreviewScreen(
                             .padding(2.dp)
                             .aspectRatio(previewAspectRatio)
                             .background(Color.DarkGray)
-                            .combinedClickable(
+                            .clickable(
                                 onClick = {
                                     if (selecting) {
                                         onSelectedChange(
@@ -295,16 +364,6 @@ fun ImagePreviewScreen(
                                         )
                                     } else {
                                         onImageClick(images, index)
-                                    }
-                                },
-                                onLongClick = {
-                                    if (selecting) {
-                                        onSelectedChange(
-                                            if (isSelected) selected - uri else selected + uri,
-                                        )
-                                    } else {
-                                        onSelectingChange(true)
-                                        onSelectedChange(setOf(uri))
                                     }
                                 },
                             ),
