@@ -5,8 +5,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.AccountBox
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -27,8 +27,8 @@ enum class AppTab(
     val label: String,
     val icon: ImageVector,
 ) {
-    FOLDERS("Folders", Icons.Filled.Folder),
-    PREVIEW("Preview", Icons.Filled.Image),
+    FOLDERS("Folders", Icons.Filled.Home),
+    PREVIEW("Preview", Icons.Filled.AccountBox),
     SETTINGS("Settings", Icons.Filled.Settings),
 }
 
