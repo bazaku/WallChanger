@@ -3,18 +3,6 @@
 Follow higher-priority system, platform, security, privacy, safety, and explicit
 user instructions first.
 
-## Main chat model approval gate
-
-Before taking action on a user request, inspect the main chat model from the
-available runtime or session metadata. Proceed without asking when the model
-ID belongs to the `gpt-5.6-luna` family, meaning it starts with
-`gpt-5.6-luna` (for example, `gpt-5.6-luna`, `gpt-5.6-luna-max`, or
-`gpt-5.6-luna-fast`). If the model differs or cannot be verified, stop before
-editing files, running commands, delegating, or making external changes, and
-ask the user for explicit approval. Do not treat the `/luna` custom subagent's
-model as the main chat model. This is an advisory instruction; project rules
-cannot enforce Cursor's model selection.
-
 Once per session, if it is not already in context, read and follow:
 
 - `/Users/sanmahapong/.agent-rules/GLOBAL_RULES.md`
