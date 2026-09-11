@@ -1,12 +1,26 @@
 package com.example.wallchanger.ui
 
 import androidx.compose.ui.BiasAlignment
+import android.net.Uri
 import com.example.wallchanger.data.WatchedFolder
+import com.example.wallchanger.wallpaper.ImageEntry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
+@RunWith(RobolectricTestRunner::class)
 class FolderRowTest {
+    @Test
+    fun newestImageEntry_selectsGreatestModifiedTime() {
+        val oldest = ImageEntry(Uri.parse("content://images/oldest"), 100L)
+        val newest = ImageEntry(Uri.parse("content://images/newest"), 300L)
+        val unknown = ImageEntry(Uri.parse("content://images/unknown"), null)
+
+        assertEquals(newest, newestImageEntry(listOf(oldest, unknown, newest)))
+    }
+
     @Test
     fun folderRowImageAlignment_positionsCropAt25PercentFromTop() {
         assertEquals(

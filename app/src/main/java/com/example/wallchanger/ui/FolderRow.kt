@@ -42,6 +42,7 @@ import com.example.wallchanger.data.AppDatabase
 import com.example.wallchanger.data.WatchedFolder
 import com.example.wallchanger.data.activeDays
 import com.example.wallchanger.wallpaper.DocumentFileImageSource
+import com.example.wallchanger.wallpaper.ImageEntry
 import java.text.NumberFormat
 import java.time.DayOfWeek
 import java.util.Locale
@@ -57,13 +58,13 @@ fun FolderRow(
     onClick: () -> Unit,
 ) {
     val context = LocalContext.current
-    val cachedImages by produceState(initialValue = emptyList<Uri>(), folder.uri) {
+    val cachedImages by produceState(initialValue = emptyList<ImageEntry>(), folder.uri) {
         value = withContext(Dispatchers.IO) {
             DocumentFileImageSource(context, AppDatabase.getInstance(context).folderImageCacheDao())
-                .getCachedImages(Uri.parse(folder.uri))
+                .getCachedImageEntries(Uri.parse(folder.uri))
         }
     }
-    val previewImageUri = cachedImages.lastOrNull()
+    val previewImageUri = newestImageEntry(cachedImages)?.uri
     // Not rememberSwipeToDismissBoxState: it saves the dismissed value under the LazyColumn item
     // key, so an undone row would return anchored off-screen with its gestures disabled.
     val positionalThreshold = SwipeToDismissBoxDefaults.positionalThreshold
@@ -154,6 +155,12 @@ fun FolderRow(
 }
 
 internal fun folderRowImageAlignment(): BiasAlignment = BiasAlignment(0f, -0.5f)
+
+internal fun newestImageEntry(entries: List<ImageEntry>): ImageEntry? =
+    entries.maxWithOrNull(
+        compareBy<ImageEntry> { it.modifiedAtMs ?: Long.MIN_VALUE }
+            .thenBy { it.uri.toString() },
+    )
 
 internal fun isCurrentWallpaperFolder(folderUri: String, currentFolderUri: String?): Boolean =
     currentFolderUri != null && folderUri == currentFolderUri
