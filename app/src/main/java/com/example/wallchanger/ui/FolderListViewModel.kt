@@ -8,6 +8,7 @@ import com.example.wallchanger.data.WatchedFolder
 import com.example.wallchanger.data.daysMaskOf
 import java.time.DayOfWeek
 import com.example.wallchanger.wallpaper.LastWallpaperStore
+import com.example.wallchanger.wallpaper.WallpaperChangeAction
 import com.example.wallchanger.wallpaper.WallpaperUpdater
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -51,13 +52,13 @@ class FolderListViewModel(
 
     fun applyWallpaperNow(onResult: (Boolean) -> Unit) {
         viewModelScope.launch {
-            if (isLiveWallpaperActive()) {
-                onResult(lastWallpaperStore.requestRotateAndAwaitUpdate())
-            } else {
-                val next = wallpaperUpdater.pickNext()
-                if (next != null) lastWallpaperStore.set(next.imageUri, next.folderUri)
-                onResult(next != null)
-            }
+            onResult(
+                WallpaperChangeAction(
+                    wallpaperUpdater = wallpaperUpdater,
+                    lastWallpaperStore = lastWallpaperStore,
+                    isLiveWallpaperActive = isLiveWallpaperActive,
+                ).change(),
+            )
         }
     }
 }
