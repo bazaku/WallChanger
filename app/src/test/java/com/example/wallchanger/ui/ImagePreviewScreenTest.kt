@@ -70,4 +70,10 @@ class ImagePreviewScreenTest {
             sortImageEntries(entries, ImageSortOrder.OLDEST_FIRST).map { it.uri.toString() },
         )
     }
+
+    @Test
+    fun imageSortOrderToggled_switchesBetweenNewestAndOldest() {
+        assertEquals(ImageSortOrder.OLDEST_FIRST, ImageSortOrder.NEWEST_FIRST.toggled())
+        assertEquals(ImageSortOrder.NEWEST_FIRST, ImageSortOrder.OLDEST_FIRST.toggled())
+    }
 }

@@ -26,8 +26,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -63,6 +61,8 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import com.example.wallchanger.data.AppDatabase
 import com.example.wallchanger.data.WatchedFolder
 import com.example.wallchanger.data.moveDestinations
@@ -96,6 +96,11 @@ internal fun <T> updateDraggedSelection(
 internal enum class ImageSortOrder {
     NEWEST_FIRST,
     OLDEST_FIRST,
+}
+
+internal fun ImageSortOrder.toggled(): ImageSortOrder = when (this) {
+    ImageSortOrder.NEWEST_FIRST -> ImageSortOrder.OLDEST_FIRST
+    ImageSortOrder.OLDEST_FIRST -> ImageSortOrder.NEWEST_FIRST
 }
 
 internal fun sortImageEntries(
@@ -172,7 +177,6 @@ fun ImagePreviewScreen(
     var moving by remember { mutableStateOf(false) }
     var pendingRetry by remember { mutableStateOf<PendingMoveRetry?>(null) }
     var handledGrantTick by remember { mutableIntStateOf(0) }
-    var showSortMenu by remember { mutableStateOf(false) }
     val gridState = rememberLazyGridState()
     val latestSelected by rememberUpdatedState(selected)
     val images = remember(imageEntries, sortOrder) {
@@ -321,33 +325,26 @@ fun ImagePreviewScreen(
                                     Icon(Icons.Filled.Refresh, contentDescription = "Reload")
                                 }
                             }
-                            Box {
-                                TextButton(onClick = { showSortMenu = true }) { Text("Sort") }
-                                DropdownMenu(
-                                    expanded = showSortMenu,
-                                    onDismissRequest = { showSortMenu = false },
-                                ) {
-                                    DropdownMenuItem(
-                                        text = { Text("Newest first") },
-                                        onClick = {
-                                            sortOrder = ImageSortOrder.NEWEST_FIRST
-                                            showSortMenu = false
-                                            if (images.isNotEmpty()) {
-                                                scope.launch { gridState.scrollToItem(0) }
-                                            }
-                                        },
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text("Oldest first") },
-                                        onClick = {
-                                            sortOrder = ImageSortOrder.OLDEST_FIRST
-                                            showSortMenu = false
-                                            if (images.isNotEmpty()) {
-                                                scope.launch { gridState.scrollToItem(0) }
-                                            }
-                                        },
-                                    )
-                                }
+                            IconButton(
+                                onClick = {
+                                    sortOrder = sortOrder.toggled()
+                                    if (images.isNotEmpty()) {
+                                        scope.launch { gridState.scrollToItem(0) }
+                                    }
+                                },
+                            ) {
+                                Icon(
+                                    imageVector = if (sortOrder == ImageSortOrder.NEWEST_FIRST) {
+                                        Icons.Filled.KeyboardArrowDown
+                                    } else {
+                                        Icons.Filled.KeyboardArrowUp
+                                    },
+                                    contentDescription = if (sortOrder == ImageSortOrder.NEWEST_FIRST) {
+                                        "Sort oldest first"
+                                    } else {
+                                        "Sort newest first"
+                                    },
+                                )
                             }
                             IconButton(onClick = { showScheduleDialog = true }) {
                                 Icon(Icons.Filled.DateRange, contentDescription = "Schedule")
