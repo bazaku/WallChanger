@@ -1,7 +1,12 @@
 package com.example.wallchanger.wallpaper
 
 import android.net.Uri
+import com.example.wallchanger.data.WallpaperPosition
+import com.example.wallchanger.data.WallpaperPositionDao
+import com.example.wallchanger.data.WallpaperPositionStore
 import com.example.wallchanger.data.uniqueDisplayName
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -98,6 +103,45 @@ private class RecordingImageSource : ImageSource {
             removedFromSource,
             addedToDest,
         )
+    }
+}
+
+private class FakeWallpaperPositionDao : WallpaperPositionDao {
+    private val positions = mutableMapOf<String, WallpaperPosition>()
+
+    override suspend fun get(imageUri: String): WallpaperPosition? = positions[imageUri]
+
+    override fun observe(imageUri: String): Flow<WallpaperPosition?> = flowOf(positions[imageUri])
+
+    override fun observeForFolder(folderUri: String): Flow<List<WallpaperPosition>> =
+        flowOf(positions.values.filter { it.folderUri == folderUri })
+
+    override suspend fun upsert(position: WallpaperPosition) {
+        positions[position.imageUri] = position
+    }
+
+    override suspend fun delete(imageUri: String) {
+        positions.remove(imageUri)
+    }
+
+    override suspend fun deleteForFolder(folderUri: String) {
+        positions.entries.removeIf { it.value.folderUri == folderUri }
+    }
+
+    override suspend fun moveFolder(sourceFolderUri: String, destinationFolderUri: String) {
+        positions.replaceAll { _, position ->
+            if (position.folderUri == sourceFolderUri) {
+                position.copy(folderUri = destinationFolderUri)
+            } else {
+                position
+            }
+        }
+    }
+
+    override suspend fun deleteNotIn(folderUri: String, imageUris: List<String>) {
+        positions.entries.removeIf {
+            it.value.folderUri == folderUri && it.key !in imageUris
+        }
     }
 }
 
@@ -295,6 +339,32 @@ class ImageMoverTest {
 
         assertEquals(documents.createdUri, store.get())
         assertEquals(destFolder.toString(), store.getFolderUri())
+    }
+
+    @Test
+    fun move_migratesPositionToTreeUriWhenProviderReturnsDirectUri() = runBlocking {
+        val source = Uri.parse("content://com.src/tree/source")
+        val dest = Uri.parse("content://com.dest/tree/dest")
+        val image = Uri.parse("content://com.src/tree/source/document/photo")
+        val providerReturned = Uri.parse("content://com.dest/document/photo")
+        val expected = Uri.parse("content://com.dest/tree/dest/document/photo")
+        val documents = FakeDocumentsGateway().apply {
+            createdUri = providerReturned
+        }
+        val positionStore = WallpaperPositionStore(FakeWallpaperPositionDao())
+        positionStore.save(image, source, 0.2f, 0.8f)
+        val mover = ImageMover(
+            documents,
+            RecordingImageSource(),
+            LastWallpaperStore(RuntimeEnvironment.getApplication()),
+            positionStore,
+        )
+
+        mover.move(listOf(image), source, dest)
+
+        assertEquals(null, positionStore.get(image))
+        assertEquals(0.2f, positionStore.get(expected)!!.focalX)
+        assertEquals(0.8f, positionStore.get(expected)!!.focalY)
     }
 
     @Test
