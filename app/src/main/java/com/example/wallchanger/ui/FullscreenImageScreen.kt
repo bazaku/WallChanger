@@ -1,7 +1,5 @@
 package com.example.wallchanger.ui
 
-import android.content.ActivityNotFoundException
-import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -14,7 +12,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
@@ -34,18 +31,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntSize
 import coil.compose.AsyncImage
 import com.example.wallchanger.data.WallpaperPosition
 import com.example.wallchanger.data.WallpaperPositionStore
 import kotlinx.coroutines.launch
-
-internal fun viewImageIntent(uri: Uri): Intent =
-    Intent(Intent.ACTION_EDIT)
-        .setDataAndType(uri, "image/*")
-        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
 
 @Composable
 fun FullscreenImageScreen(
@@ -56,7 +46,6 @@ fun FullscreenImageScreen(
     onDismiss: () -> Unit,
 ) {
     val pagerState = rememberPagerState(initialPage = initialIndex) { images.size }
-    val context = LocalContext.current
     val savedPositions by wallpaperPositionStore.observeForFolder(folderUri)
         .collectAsState(initial = emptyList())
     val positionByUri = remember(savedPositions) {
@@ -170,23 +159,6 @@ fun FullscreenImageScreen(
                     },
                 ) {
                     Icon(Icons.Filled.Edit, contentDescription = "Adjust wallpaper position", tint = Color.White)
-                }
-                IconButton(
-                    onClick = {
-                        val uri = currentUri ?: return@IconButton
-                        try {
-                            context.startActivity(
-                                Intent.createChooser(viewImageIntent(uri), "Open with"),
-                            )
-                        } catch (_: ActivityNotFoundException) {
-                        }
-                    },
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ExitToApp,
-                        contentDescription = "Open in another app",
-                        tint = Color.White,
-                    )
                 }
             }
         }
