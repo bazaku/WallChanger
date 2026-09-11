@@ -26,46 +26,6 @@ current session.
 
 Wallpaper-changer app, package `com.example.wallchanger`. Watches user-picked folders (SAF), caches image lists in Room (12h TTL, stale-while-revalidate), and sets wallpaper (static or live) from a random pick on a schedule.
 
-## Commands
-
-Sandboxed agent shells: always export these before any `./gradlew` invocation,
-otherwise the wrapper re-downloads Gradle every run (sandbox can only write
-inside the workspace; `.gradle` is gitignored):
-```
-export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
-export GRADLE_USER_HOME="$PWD/.gradle/home"
-```
-
-Build:
-```
-./gradlew build
-```
-
-Install debug build to a connected device/emulator:
-```
-./gradlew installDebug
-```
-
-Run unit tests (JVM, `app/src/test`):
-```
-./gradlew test
-```
-
-Run a single unit test class:
-```
-./gradlew test --tests "com.example.wallchanger.ExampleUnitTest"
-```
-
-Run instrumented tests (`app/src/androidTest`, requires device/emulator):
-```
-./gradlew connectedAndroidTest
-```
-
-Lint:
-```
-./gradlew lint
-```
-
 ## Architecture
 
 - Single-module app (`:app`); no other Gradle modules.
