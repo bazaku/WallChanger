@@ -7,6 +7,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -14,6 +15,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import com.example.wallchanger.data.WallpaperPosition
+import com.example.wallchanger.data.WallpaperPositionStore
 import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -28,6 +31,7 @@ internal fun existingWallpaperUri(context: android.content.Context, store: LastW
 @Composable
 internal fun WallpaperBackdrop(
     lastWallpaperStore: LastWallpaperStore,
+    wallpaperPositionStore: WallpaperPositionStore,
     wallpaperAlpha: Float = 0.5f,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
@@ -35,6 +39,16 @@ internal fun WallpaperBackdrop(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var backgroundUri by remember { mutableStateOf(existingWallpaperUri(context, lastWallpaperStore)) }
+    var backgroundPosition by remember { mutableStateOf<WallpaperPosition?>(null) }
+
+    LaunchedEffect(backgroundUri, wallpaperPositionStore) {
+        backgroundPosition = null
+        backgroundUri?.let { uri ->
+            wallpaperPositionStore.observe(uri).collect { position ->
+                backgroundPosition = position?.clamped()
+            }
+        }
+    }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -59,6 +73,9 @@ internal fun WallpaperBackdrop(
                 model = uri,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
+                alignment = WallpaperPositionAlignment(
+                    backgroundPosition ?: WallpaperPosition.centered(),
+                ),
                 alpha = wallpaperAlpha,
                 modifier = Modifier.matchParentSize(),
             )

@@ -15,6 +15,7 @@ import org.junit.runner.RunWith
 class FolderDaoTest {
     private lateinit var db: AppDatabase
     private lateinit var dao: FolderDao
+    private lateinit var positionStore: WallpaperPositionStore
 
     @Before
     fun setUp() {
@@ -23,6 +24,7 @@ class FolderDaoTest {
             AppDatabase::class.java,
         ).allowMainThreadQueries().build()
         dao = db.folderDao()
+        positionStore = WallpaperPositionStore(db.wallpaperPositionDao())
     }
 
     @After
@@ -83,5 +85,37 @@ class FolderDaoTest {
         dao.setWeight("content://a", 3)
 
         assertEquals(3, dao.observeAll().first()[0].weight)
+    }
+
+    @Test
+    fun wallpaperPosition_saveClampsAndCanMigrate() = runBlocking {
+        val source = android.net.Uri.parse("content://source/image")
+        val destination = android.net.Uri.parse("content://destination/image")
+        val destinationFolder = android.net.Uri.parse("content://destination")
+
+        positionStore.save(source, android.net.Uri.parse("content://source"), 2f, -1f)
+        positionStore.migrate(source, destination, destinationFolder)
+
+        assertEquals(1f, positionStore.get(destination)!!.focalX)
+        assertEquals(0f, positionStore.get(destination)!!.focalY)
+        assertEquals(null, positionStore.get(source))
+    }
+
+    @Test
+    fun wallpaperPosition_pruneRemovesOnlyMissingImagesInFolder() = runBlocking {
+        val folder = android.net.Uri.parse("content://folder")
+        val otherFolder = android.net.Uri.parse("content://other")
+        val keep = android.net.Uri.parse("content://folder/keep")
+        val remove = android.net.Uri.parse("content://folder/remove")
+        val other = android.net.Uri.parse("content://other/image")
+        positionStore.save(keep, folder, 0.2f, 0.3f)
+        positionStore.save(remove, folder, 0.4f, 0.5f)
+        positionStore.save(other, otherFolder, 0.6f, 0.7f)
+
+        positionStore.prune(folder, listOf(keep))
+
+        assertEquals(null, positionStore.get(remove))
+        assertEquals(0.2f, positionStore.get(keep)!!.focalX)
+        assertEquals(0.6f, positionStore.get(other)!!.focalX)
     }
 }

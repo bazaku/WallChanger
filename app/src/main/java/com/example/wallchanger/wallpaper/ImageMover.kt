@@ -1,6 +1,7 @@
 package com.example.wallchanger.wallpaper
 
 import android.net.Uri
+import com.example.wallchanger.data.WallpaperPositionStore
 import com.example.wallchanger.data.uniqueDisplayName
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.isActive
@@ -32,6 +33,7 @@ class ImageMover(
     private val documents: DocumentsGateway,
     private val imageSource: ImageSource,
     private val lastWallpaperStore: LastWallpaperStore,
+    private val wallpaperPositionStore: WallpaperPositionStore? = null,
 ) {
     suspend fun move(
         images: List<Uri>,
@@ -48,15 +50,18 @@ class ImageMover(
             if (!coroutineContext.isActive) break
             items += moveOne(image, sourceFolder, destFolder, sourceMeta, destNames)
         }
-        imageSource.rebuildCache(sourceFolder)
-        imageSource.rebuildCache(destFolder)
         for (item in items) {
             val destUri = item.destUri ?: continue
             if (item.outcome == MoveOutcome.FAILED) continue
             if (lastWallpaperStore.get()?.toString() == item.sourceUri.toString()) {
                 lastWallpaperStore.set(destUri, destFolder.toString())
             }
+            if (item.outcome == MoveOutcome.MOVED) {
+                wallpaperPositionStore?.migrate(item.sourceUri, destUri, destFolder)
+            }
         }
+        imageSource.rebuildCache(sourceFolder)
+        imageSource.rebuildCache(destFolder)
         return MoveBatchResult(items)
     }
 

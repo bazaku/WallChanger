@@ -20,6 +20,7 @@ import com.example.wallchanger.R
 import com.example.wallchanger.data.AndroidUriPermissionManager
 import com.example.wallchanger.data.AppDatabase
 import com.example.wallchanger.data.FolderRepository
+import com.example.wallchanger.data.WallpaperPositionStore
 import com.example.wallchanger.wallpaper.DocumentFileImageSource
 import com.example.wallchanger.wallpaper.LastWallpaperStore
 import com.example.wallchanger.wallpaper.WallpaperChangeAction
@@ -56,13 +57,19 @@ class ChangeWallpaperWidgetAction : ActionCallback {
         parameters: ActionParameters,
     ) {
         val database = AppDatabase.getInstance(context)
+        val wallpaperPositionStore = WallpaperPositionStore(database.wallpaperPositionDao())
         val wallpaperUpdater = WallpaperUpdater(
             folderProvider = FolderRepository(
                 database.folderDao(),
                 AndroidUriPermissionManager(context),
                 database.folderImageCacheDao(),
+                wallpaperPositionStore,
             ),
-            imageSource = DocumentFileImageSource(context, database.folderImageCacheDao()),
+            imageSource = DocumentFileImageSource(
+                context,
+                database.folderImageCacheDao(),
+                wallpaperPositionStore,
+            ),
         )
         WallpaperChangeAction(
             wallpaperUpdater = wallpaperUpdater,

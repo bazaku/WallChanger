@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.wallchanger.data.AppDatabase
 import com.example.wallchanger.data.WatchedFolder
+import com.example.wallchanger.data.WallpaperPositionStore
 import com.example.wallchanger.wallpaper.DocumentFileImageSource
 import com.example.wallchanger.wallpaper.LastWallpaperStore
 import kotlinx.coroutines.Dispatchers
@@ -50,12 +51,17 @@ fun MoveDestScreen(
     dests: List<WatchedFolder>,
     selectedCount: Int,
     lastWallpaperStore: LastWallpaperStore,
+    wallpaperPositionStore: WallpaperPositionStore,
     onBack: () -> Unit,
     onDestSelected: (WatchedFolder) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var pendingConfirm by remember { mutableStateOf<WatchedFolder?>(null) }
-    WallpaperBackdrop(lastWallpaperStore = lastWallpaperStore, modifier = modifier) {
+    WallpaperBackdrop(
+        lastWallpaperStore = lastWallpaperStore,
+        wallpaperPositionStore = wallpaperPositionStore,
+        modifier = modifier,
+    ) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,

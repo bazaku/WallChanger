@@ -23,6 +23,7 @@ import androidx.core.content.ContextCompat
 import com.example.wallchanger.data.AndroidUriPermissionManager
 import com.example.wallchanger.data.AppDatabase
 import com.example.wallchanger.data.FolderRepository
+import com.example.wallchanger.data.WallpaperPositionStore
 import com.example.wallchanger.wallpaper.BitmapCropUtil
 import com.example.wallchanger.wallpaper.DocumentFileImageSource
 import com.example.wallchanger.wallpaper.HourlyRotationScheduler
@@ -50,16 +51,20 @@ class WallChangerWallpaperService : WallpaperService() {
         private val mainHandler = Handler(Looper.getMainLooper())
 
         private val lastWallpaperStore = LastWallpaperStore(this@WallChangerWallpaperService)
+        private val database = AppDatabase.getInstance(this@WallChangerWallpaperService)
+        private val wallpaperPositionStore = WallpaperPositionStore(database.wallpaperPositionDao())
         private val wallpaperSettings = WallpaperSettingsStore(this@WallChangerWallpaperService)
         private val wallpaperUpdater = WallpaperUpdater(
             folderProvider = FolderRepository(
-                AppDatabase.getInstance(this@WallChangerWallpaperService).folderDao(),
+                database.folderDao(),
                 AndroidUriPermissionManager(this@WallChangerWallpaperService),
-                AppDatabase.getInstance(this@WallChangerWallpaperService).folderImageCacheDao(),
+                database.folderImageCacheDao(),
+                wallpaperPositionStore,
             ),
             imageSource = DocumentFileImageSource(
                 this@WallChangerWallpaperService,
-                AppDatabase.getInstance(this@WallChangerWallpaperService).folderImageCacheDao(),
+                database.folderImageCacheDao(),
+                wallpaperPositionStore,
             ),
         )
 
@@ -174,12 +179,16 @@ class WallChangerWallpaperService : WallpaperService() {
             scope.launch {
                 val frame = surfaceHolder.surfaceFrame
                 if (frame.width() <= 0 || frame.height() <= 0) return@launch
+                val position = withContext(Dispatchers.IO) {
+                    wallpaperPositionStore.get(uri)
+                }
                 val bitmap = withContext(Dispatchers.IO) {
                     BitmapCropUtil.decodeCroppedBitmap(
                         this@WallChangerWallpaperService,
                         uri,
                         frame.width(),
                         frame.height(),
+                        position,
                     )
                 } ?: return@launch
                 currentBitmap = bitmap
@@ -194,6 +203,9 @@ class WallChangerWallpaperService : WallpaperService() {
                     val next = wallpaperUpdater.pickNext() ?: return@launch
                     val frame = surfaceHolder.surfaceFrame
                     if (frame.width() <= 0 || frame.height() <= 0) return@launch
+                    val position = withContext(Dispatchers.IO) {
+                        wallpaperPositionStore.get(next.imageUri)
+                    }
                     lastWallpaperStore.set(next.imageUri, next.folderUri)
                     val nextBitmap = withContext(Dispatchers.IO) {
                         BitmapCropUtil.decodeCroppedBitmap(
@@ -201,6 +213,7 @@ class WallChangerWallpaperService : WallpaperService() {
                             next.imageUri,
                             frame.width(),
                             frame.height(),
+                            position,
                         )
                     } ?: return@launch
 

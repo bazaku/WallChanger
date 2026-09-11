@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.example.wallchanger.wallpaper.LastWallpaperStore
+import com.example.wallchanger.data.WallpaperPositionStore
 
 enum class AppTab(
     val label: String,
@@ -36,6 +37,7 @@ enum class AppTab(
 fun AppNavigation(
     viewModel: FolderListViewModel,
     lastWallpaperStore: LastWallpaperStore,
+    wallpaperPositionStore: WallpaperPositionStore,
     modifier: Modifier = Modifier,
 ) {
     var selectedTabName by rememberSaveable { mutableStateOf(AppTab.FOLDERS.name) }
@@ -46,6 +48,7 @@ fun AppNavigation(
 
     WallpaperBackdrop(
         lastWallpaperStore = lastWallpaperStore,
+        wallpaperPositionStore = wallpaperPositionStore,
         wallpaperAlpha = if (selectedTab == AppTab.PREVIEW) 1f else 0.5f,
         modifier = modifier,
     ) {
@@ -76,6 +79,7 @@ fun AppNavigation(
                     AppTab.FOLDERS -> FolderListScreen(
                         viewModel = viewModel,
                         lastWallpaperStore = lastWallpaperStore,
+                        wallpaperPositionStore = wallpaperPositionStore,
                         modifier = Modifier.fillMaxSize(),
                         onTopLevelRouteChanged = { folderListIsTopLevel = it },
                     )

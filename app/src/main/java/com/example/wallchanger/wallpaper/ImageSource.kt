@@ -5,6 +5,7 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import com.example.wallchanger.data.FolderImageCache
 import com.example.wallchanger.data.FolderImageCacheDao
+import com.example.wallchanger.data.WallpaperPositionStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -36,6 +37,7 @@ data class ImageEntry(
 class DocumentFileImageSource(
     private val context: Context,
     private val cacheDao: FolderImageCacheDao,
+    private val wallpaperPositionStore: WallpaperPositionStore? = null,
 ) : ImageSource {
     companion object {
         private const val CACHE_TTL_MS = 12 * 60 * 60 * 1000L
@@ -124,6 +126,7 @@ class DocumentFileImageSource(
                 imageModifiedAtMs = encodeModifiedAt(images),
             ),
         )
+        wallpaperPositionStore?.prune(folderUri, images.map(ImageEntry::uri))
         return images
     }
 

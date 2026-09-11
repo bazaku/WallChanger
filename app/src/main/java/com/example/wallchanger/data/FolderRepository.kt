@@ -14,6 +14,7 @@ class FolderRepository(
     private val dao: FolderDao,
     private val permissionManager: UriPermissionManager,
     private val cacheDao: FolderImageCacheDao,
+    private val wallpaperPositionStore: WallpaperPositionStore? = null,
 ) : FolderProvider {
     override fun observeFolders(): Flow<List<WatchedFolder>> = dao.observeAll()
 
@@ -34,6 +35,7 @@ class FolderRepository(
     suspend fun removeFolder(uri: Uri) {
         permissionManager.release(uri)
         dao.delete(uri.toString())
+        wallpaperPositionStore?.deleteFolder(uri)
     }
 
     suspend fun setEnabled(uri: Uri, enabled: Boolean) {
@@ -57,6 +59,7 @@ class FolderRepository(
         if (picked.toString() == expected.uri) return true
         dao.insert(expected.copy(uri = picked.toString()))
         dao.delete(expected.uri)
+        wallpaperPositionStore?.moveFolder(Uri.parse(expected.uri), picked)
         val cached = cacheDao.get(expected.uri)
         if (cached != null) {
             cacheDao.put(cached.copy(folderUri = picked.toString()))

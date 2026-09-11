@@ -7,12 +7,20 @@ import android.graphics.BitmapRegionDecoder
 import android.graphics.Rect
 import android.net.Uri
 import android.util.Log
+import com.example.wallchanger.data.WallpaperPosition
 import java.io.IOException
+import kotlin.math.roundToInt
 
 object BitmapCropUtil {
     private const val TAG = "BitmapCropUtil"
 
-    fun decodeCroppedBitmap(context: Context, imageUri: Uri, reqWidth: Int, reqHeight: Int): Bitmap? {
+    fun decodeCroppedBitmap(
+        context: Context,
+        imageUri: Uri,
+        reqWidth: Int,
+        reqHeight: Int,
+        position: WallpaperPosition? = null,
+    ): Bitmap? {
         return try {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             val opened = context.contentResolver.openInputStream(imageUri)?.use { input ->
@@ -21,7 +29,13 @@ object BitmapCropUtil {
             }
             if (opened != true || bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
 
-            val cropRect = centerFillCropRect(bounds.outWidth, bounds.outHeight, reqWidth, reqHeight)
+            val cropRect = cropRectForPosition(
+                bounds.outWidth,
+                bounds.outHeight,
+                reqWidth,
+                reqHeight,
+                position ?: WallpaperPosition.centered(),
+            )
             val options = BitmapFactory.Options().apply {
                 inSampleSize = calculateInSampleSize(cropRect.width(), cropRect.height(), reqWidth, reqHeight)
             }
@@ -56,17 +70,29 @@ object BitmapCropUtil {
         return inSampleSize
     }
 
-    private fun centerFillCropRect(width: Int, height: Int, reqWidth: Int, reqHeight: Int): Rect {
+    internal fun cropRectForPosition(
+        width: Int,
+        height: Int,
+        reqWidth: Int,
+        reqHeight: Int,
+        position: WallpaperPosition,
+    ): Rect {
         val targetAspect = reqWidth.toFloat() / reqHeight
         val imageAspect = width.toFloat() / height
+        val focalX = position.focalX.coerceIn(0f, 1f)
+        val focalY = position.focalY.coerceIn(0f, 1f)
 
         return if (imageAspect > targetAspect) {
             val cropWidth = (height * targetAspect).toInt()
-            val left = (width - cropWidth) / 2
+            val left = (focalX * width - cropWidth / 2f)
+                .roundToInt()
+                .coerceIn(0, width - cropWidth)
             Rect(left, 0, left + cropWidth, height)
         } else {
             val cropHeight = (width / targetAspect).toInt()
-            val top = (height - cropHeight) / 2
+            val top = (focalY * height - cropHeight / 2f)
+                .roundToInt()
+                .coerceIn(0, height - cropHeight)
             Rect(0, top, width, top + cropHeight)
         }
     }

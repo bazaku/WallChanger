@@ -41,6 +41,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -58,13 +59,15 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import coil.compose.AsyncImage
 import com.example.wallchanger.data.AppDatabase
 import com.example.wallchanger.data.WatchedFolder
+import com.example.wallchanger.data.WallpaperPosition
+import com.example.wallchanger.data.WallpaperPositionStore
 import com.example.wallchanger.data.moveDestinations
 import com.example.wallchanger.data.moveResultMessage
 import com.example.wallchanger.data.regrantActionLabel
@@ -139,6 +142,7 @@ fun ImagePreviewScreen(
     folder: WatchedFolder,
     folders: List<WatchedFolder>,
     lastWallpaperStore: LastWallpaperStore,
+    wallpaperPositionStore: WallpaperPositionStore,
     selected: Set<Uri>,
     selecting: Boolean,
     pendingDest: WatchedFolder?,
@@ -160,11 +164,20 @@ fun ImagePreviewScreen(
         screenWidthDp = configuration.screenWidthDp,
         screenHeightDp = configuration.screenHeightDp,
     )
-    val imageSource = remember(context) {
-        DocumentFileImageSource(context, AppDatabase.getInstance(context).folderImageCacheDao())
+    val imageSource = remember(context, wallpaperPositionStore) {
+        DocumentFileImageSource(
+            context,
+            AppDatabase.getInstance(context).folderImageCacheDao(),
+            wallpaperPositionStore,
+        )
     }
-    val imageMover = remember(context, lastWallpaperStore) {
-        ImageMover(AndroidDocumentsGateway(context), imageSource, lastWallpaperStore)
+    val imageMover = remember(context, lastWallpaperStore, wallpaperPositionStore) {
+        ImageMover(
+            AndroidDocumentsGateway(context),
+            imageSource,
+            lastWallpaperStore,
+            wallpaperPositionStore,
+        )
     }
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -181,6 +194,14 @@ fun ImagePreviewScreen(
     val latestSelected by rememberUpdatedState(selected)
     val images = remember(imageEntries, sortOrder) {
         sortImageEntries(imageEntries, sortOrder).map(ImageEntry::uri)
+    }
+    val savedPositions by wallpaperPositionStore.observeForFolder(Uri.parse(folder.uri))
+        .collectAsState(initial = emptyList())
+    val positionByUri = remember(savedPositions) {
+        savedPositions.associate { position ->
+            val clamped = position.clamped()
+            clamped.imageUri to clamped
+        }
     }
 
     suspend fun loadImages(forceRebuild: Boolean): List<ImageEntry> {
@@ -252,7 +273,11 @@ fun ImagePreviewScreen(
         onPendingDestChange(null)
     }
 
-    WallpaperBackdrop(lastWallpaperStore = lastWallpaperStore, modifier = modifier) {
+    WallpaperBackdrop(
+        lastWallpaperStore = lastWallpaperStore,
+        wallpaperPositionStore = wallpaperPositionStore,
+        modifier = modifier,
+    ) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
@@ -427,6 +452,9 @@ fun ImagePreviewScreen(
                             model = uri,
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
+                            alignment = WallpaperPositionAlignment(
+                                positionByUri[uri.toString()] ?: WallpaperPosition.centered(),
+                            ),
                             modifier = Modifier.fillMaxSize(),
                         )
                         if (isSelected) {

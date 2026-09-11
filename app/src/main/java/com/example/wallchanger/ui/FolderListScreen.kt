@@ -52,6 +52,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.wallchanger.data.WatchedFolder
+import com.example.wallchanger.data.WallpaperPositionStore
 import com.example.wallchanger.data.moveDestinations
 import com.example.wallchanger.data.regrantPrompt
 import com.example.wallchanger.service.WallChangerWallpaperService
@@ -78,6 +79,7 @@ private fun isAutoWallpaperEnabled(context: android.content.Context): Boolean =
 fun FolderListScreen(
     viewModel: FolderListViewModel,
     lastWallpaperStore: LastWallpaperStore,
+    wallpaperPositionStore: WallpaperPositionStore,
     modifier: Modifier = Modifier,
     onTopLevelRouteChanged: (Boolean) -> Unit = {},
 ) {
@@ -154,6 +156,7 @@ fun FolderListScreen(
                     folder = folder,
                     folders = folders,
                     lastWallpaperStore = lastWallpaperStore,
+                    wallpaperPositionStore = wallpaperPositionStore,
                     selected = selectedImages,
                     selecting = selectingImages,
                     pendingDest = pendingMoveDest,
@@ -194,6 +197,7 @@ fun FolderListScreen(
                     dests = moveDestinations(folders, folder.uri),
                     selectedCount = selectedImages.size,
                     lastWallpaperStore = lastWallpaperStore,
+                    wallpaperPositionStore = wallpaperPositionStore,
                     onBack = { navController.popBackStack() },
                     onDestSelected = { dest ->
                         pendingMoveDest = dest
@@ -205,11 +209,14 @@ fun FolderListScreen(
         }
         composable("fullscreen") {
             val fullscreen = pendingFullscreen
-            if (fullscreen != null) {
+            val folder = pendingPreviewFolder
+            if (fullscreen != null && folder != null) {
                 val (images, initialIndex) = fullscreen
                 FullscreenImageScreen(
                     images = images,
                     initialIndex = initialIndex,
+                    folderUri = Uri.parse(folder.uri),
+                    wallpaperPositionStore = wallpaperPositionStore,
                     onDismiss = { navController.popBackStack() },
                 )
             }
