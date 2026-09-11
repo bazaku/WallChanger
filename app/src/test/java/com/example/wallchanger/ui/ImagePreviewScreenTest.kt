@@ -1,8 +1,13 @@
 package com.example.wallchanger.ui
 
+import android.net.Uri
+import com.example.wallchanger.wallpaper.ImageEntry
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
+@RunWith(RobolectricTestRunner::class)
 class ImagePreviewScreenTest {
     @Test
     fun phoneAspectRatioUsesCurrentDisplayDimensions() {
@@ -36,5 +41,33 @@ class ImagePreviewScreenTest {
         val uri = "image-1"
 
         assertEquals(emptySet<String>(), updateDraggedSelection(setOf(uri), uri, select = false))
+    }
+
+    @Test
+    fun sortImageEntries_newestFirst_putsUnknownDatesLast() {
+        val entries = listOf(
+            ImageEntry(Uri.parse("content://image/old"), 100L),
+            ImageEntry(Uri.parse("content://image/unknown"), null),
+            ImageEntry(Uri.parse("content://image/new"), 300L),
+        )
+
+        assertEquals(
+            listOf("content://image/new", "content://image/old", "content://image/unknown"),
+            sortImageEntries(entries, ImageSortOrder.NEWEST_FIRST).map { it.uri.toString() },
+        )
+    }
+
+    @Test
+    fun sortImageEntries_oldestFirst_putsUnknownDatesLast() {
+        val entries = listOf(
+            ImageEntry(Uri.parse("content://image/old"), 100L),
+            ImageEntry(Uri.parse("content://image/unknown"), null),
+            ImageEntry(Uri.parse("content://image/new"), 300L),
+        )
+
+        assertEquals(
+            listOf("content://image/old", "content://image/new", "content://image/unknown"),
+            sortImageEntries(entries, ImageSortOrder.OLDEST_FIRST).map { it.uri.toString() },
+        )
     }
 }

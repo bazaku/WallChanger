@@ -26,6 +26,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -69,6 +71,7 @@ import com.example.wallchanger.data.regrantActionLabel
 import com.example.wallchanger.wallpaper.AndroidDocumentsGateway
 import com.example.wallchanger.wallpaper.DocumentFileImageSource
 import com.example.wallchanger.wallpaper.ImageMover
+import com.example.wallchanger.wallpaper.ImageEntry
 import com.example.wallchanger.wallpaper.LastWallpaperStore
 import com.example.wallchanger.wallpaper.MoveFailReason
 import java.time.DayOfWeek
@@ -89,6 +92,29 @@ internal fun <T> updateDraggedSelection(
     uri: T,
     select: Boolean,
 ): Set<T> = if (select) selected + uri else selected - uri
+
+internal enum class ImageSortOrder {
+    NEWEST_FIRST,
+    OLDEST_FIRST,
+}
+
+internal fun sortImageEntries(
+    entries: List<ImageEntry>,
+    order: ImageSortOrder,
+): List<ImageEntry> = entries.sortedWith { left, right ->
+    val orderedDateComparison = when {
+        left.modifiedAtMs == null && right.modifiedAtMs == null -> 0
+        left.modifiedAtMs == null -> 1
+        right.modifiedAtMs == null -> -1
+        order == ImageSortOrder.NEWEST_FIRST -> right.modifiedAtMs.compareTo(left.modifiedAtMs)
+        else -> left.modifiedAtMs.compareTo(right.modifiedAtMs)
+    }
+    if (orderedDateComparison != 0) {
+        orderedDateComparison
+    } else {
+        left.uri.toString().compareTo(right.uri.toString())
+    }
+}
 
 private fun LazyGridState.uriAt(position: Offset, images: List<Uri>): Uri? {
     val item = layoutInfo.visibleItemsInfo.firstOrNull { info ->
@@ -137,7 +163,8 @@ fun ImagePreviewScreen(
     }
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
-    var images by remember(folder.uri) { mutableStateOf<List<Uri>>(emptyList()) }
+    var imageEntries by remember(folder.uri) { mutableStateOf<List<ImageEntry>>(emptyList()) }
+    var sortOrder by remember(folder.uri) { mutableStateOf(ImageSortOrder.NEWEST_FIRST) }
     var reloading by remember(folder.uri) { mutableStateOf(false) }
     var showScheduleDialog by remember { mutableStateOf(false) }
     var showWeightDialog by remember { mutableStateOf(false) }
@@ -145,16 +172,19 @@ fun ImagePreviewScreen(
     var moving by remember { mutableStateOf(false) }
     var pendingRetry by remember { mutableStateOf<PendingMoveRetry?>(null) }
     var handledGrantTick by remember { mutableIntStateOf(0) }
+    var showSortMenu by remember { mutableStateOf(false) }
     val gridState = rememberLazyGridState()
     val latestSelected by rememberUpdatedState(selected)
+    val images = remember(imageEntries, sortOrder) {
+        sortImageEntries(imageEntries, sortOrder).map(ImageEntry::uri)
+    }
 
-    suspend fun loadImages(forceRebuild: Boolean): List<Uri> {
-        val uris = withContext(Dispatchers.IO) {
+    suspend fun loadImages(forceRebuild: Boolean): List<ImageEntry> {
+        return withContext(Dispatchers.IO) {
             val folderUri = Uri.parse(folder.uri)
-            if (forceRebuild) imageSource.rebuildCache(folderUri)
-            else imageSource.getCachedImages(folderUri)
+            if (forceRebuild) imageSource.rebuildCacheEntries(folderUri)
+            else imageSource.getCachedImageEntries(folderUri)
         }
-        return uris.reversed()
     }
 
     suspend fun runMove(toMove: List<Uri>, dest: WatchedFolder) {
@@ -168,7 +198,7 @@ fun ImagePreviewScreen(
             moving = false
             onPendingDestChange(null)
         }
-        images = loadImages(forceRebuild = false)
+        imageEntries = loadImages(forceRebuild = false)
         onSelectedChange(emptySet())
         onSelectingChange(false)
         val needsWrite = result.items.filter { it.failReason == MoveFailReason.MISSING_WRITE }
@@ -192,7 +222,7 @@ fun ImagePreviewScreen(
     }
 
     LaunchedEffect(folder.uri) {
-        images = loadImages(forceRebuild = false)
+        imageEntries = loadImages(forceRebuild = false)
     }
 
     LaunchedEffect(pendingDest?.uri) {
@@ -281,7 +311,7 @@ fun ImagePreviewScreen(
                                         scope.launch {
                                             reloading = true
                                             try {
-                                                images = loadImages(forceRebuild = true)
+                                                imageEntries = loadImages(forceRebuild = true)
                                             } finally {
                                                 reloading = false
                                             }
@@ -289,6 +319,34 @@ fun ImagePreviewScreen(
                                     },
                                 ) {
                                     Icon(Icons.Filled.Refresh, contentDescription = "Reload")
+                                }
+                            }
+                            Box {
+                                TextButton(onClick = { showSortMenu = true }) { Text("Sort") }
+                                DropdownMenu(
+                                    expanded = showSortMenu,
+                                    onDismissRequest = { showSortMenu = false },
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text("Newest first") },
+                                        onClick = {
+                                            sortOrder = ImageSortOrder.NEWEST_FIRST
+                                            showSortMenu = false
+                                            if (images.isNotEmpty()) {
+                                                scope.launch { gridState.scrollToItem(0) }
+                                            }
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Oldest first") },
+                                        onClick = {
+                                            sortOrder = ImageSortOrder.OLDEST_FIRST
+                                            showSortMenu = false
+                                            if (images.isNotEmpty()) {
+                                                scope.launch { gridState.scrollToItem(0) }
+                                            }
+                                        },
+                                    )
                                 }
                             }
                             IconButton(onClick = { showScheduleDialog = true }) {

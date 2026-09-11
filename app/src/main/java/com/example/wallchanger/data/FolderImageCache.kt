@@ -8,4 +8,5 @@ data class FolderImageCache(
     @PrimaryKey val folderUri: String,
     val imageUris: String,
     val cachedAtMs: Long,
+    val imageModifiedAtMs: String = "",
 )

@@ -113,4 +113,26 @@ class DocumentFileImageSourceTest {
 
         assertEquals("", dao.get(destFolder.toString())!!.imageUris)
     }
+
+    @Test
+    fun getCachedImageEntries_readsCachedModifiedTimes() = runBlocking {
+        val folderUri = Uri.parse("content://tree/folder")
+        val first = Uri.parse("content://tree/folder/first")
+        val second = Uri.parse("content://tree/folder/second")
+        val dao = FakeFolderImageCacheDao()
+        dao.put(
+            FolderImageCache(
+                folderUri = folderUri.toString(),
+                imageUris = listOf(first, second).joinToString("\n") { it.toString() },
+                cachedAtMs = System.currentTimeMillis(),
+                imageModifiedAtMs = "100\n200",
+            ),
+        )
+        val source = DocumentFileImageSource(RuntimeEnvironment.getApplication(), dao)
+
+        assertEquals(
+            listOf(ImageEntry(first, 100L), ImageEntry(second, 200L)),
+            source.getCachedImageEntries(folderUri),
+        )
+    }
 }
