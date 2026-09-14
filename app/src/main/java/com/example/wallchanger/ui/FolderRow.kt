@@ -93,7 +93,11 @@ fun FolderRow(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.errorContainer)
+                    .background(
+                        MaterialTheme.colorScheme.errorContainer.copy(
+                            alpha = if (previewImageUri == null) 0.1f else 0.5f,
+                        ),
+                    )
                     .padding(horizontal = 16.dp),
                 contentAlignment = Alignment.CenterEnd,
             ) {
@@ -129,7 +133,7 @@ fun FolderRow(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.35f))
+                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.2f))
                     .padding(horizontal = 8.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
