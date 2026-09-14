@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
@@ -33,6 +34,7 @@ internal fun WallpaperBackdrop(
     lastWallpaperStore: LastWallpaperStore,
     wallpaperPositionStore: WallpaperPositionStore,
     wallpaperAlpha: Float = 0.5f,
+    wallpaperDimOpacity: Float = 0f,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
@@ -78,6 +80,13 @@ internal fun WallpaperBackdrop(
                 ),
                 alpha = wallpaperAlpha,
                 modifier = Modifier.matchParentSize(),
+            )
+        }
+        if (wallpaperDimOpacity > 0f) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(Color.Black.copy(alpha = wallpaperDimOpacity.coerceIn(0f, 1f))),
             )
         }
         content()

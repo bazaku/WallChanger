@@ -39,6 +39,9 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
     var wallpaperChangeInterval by remember(settings) {
         mutableStateOf(settings.wallpaperChangeInterval)
     }
+    var wallpaperDimOpacity by remember(settings) {
+        mutableStateOf(settings.wallpaperDimOpacity)
+    }
 
     Scaffold(
         modifier = modifier,
@@ -80,6 +83,13 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                     settings.wallpaperChangeInterval = interval
                 },
             )
+            WallpaperDimSetting(
+                opacity = wallpaperDimOpacity,
+                onOpacityChanged = { opacity ->
+                    wallpaperDimOpacity = opacity
+                    settings.wallpaperDimOpacity = opacity
+                },
+            )
         }
     }
 }
@@ -115,6 +125,39 @@ private fun WallpaperIntervalSetting(
             },
             valueRange = 0f..WallpaperChangeInterval.entries.lastIndex.toFloat(),
             steps = WallpaperChangeInterval.entries.size - 2,
+        )
+    }
+}
+
+@Composable
+private fun WallpaperDimSetting(
+    opacity: Float,
+    onOpacityChanged: (Float) -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "Dim wallpaper",
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = "${(opacity * 100).roundToInt()}%",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Slider(
+            value = opacity,
+            onValueChange = onOpacityChanged,
+            valueRange = 0f..1f,
+            steps = 19,
         )
     }
 }

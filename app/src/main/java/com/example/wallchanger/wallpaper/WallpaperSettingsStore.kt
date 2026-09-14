@@ -46,11 +46,23 @@ class WallpaperSettingsStore(context: Context) {
             preferences.edit().putLong(KEY_CHANGE_INTERVAL, interval.durationMs).apply()
         }
 
+    var wallpaperDimOpacity: Float
+        get() = preferences.getFloat(KEY_WALLPAPER_DIM_OPACITY, DEFAULT_WALLPAPER_DIM_OPACITY)
+            .coerceIn(0f, 1f)
+        set(opacity) {
+            preferences.edit()
+                .putFloat(KEY_WALLPAPER_DIM_OPACITY, opacity.coerceIn(0f, 1f))
+                .apply()
+        }
+
     fun registerChangeListener(
         onChanged: () -> Unit,
     ): SharedPreferences.OnSharedPreferenceChangeListener {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == KEY_CHANGE_ON_UNLOCK || key == KEY_CHANGE_INTERVAL) {
+            if (key == KEY_CHANGE_ON_UNLOCK ||
+                key == KEY_CHANGE_INTERVAL ||
+                key == KEY_WALLPAPER_DIM_OPACITY
+            ) {
                 onChanged()
             }
         }
@@ -68,6 +80,8 @@ class WallpaperSettingsStore(context: Context) {
         const val KEY_CHANGE_ON_UNLOCK = "change_on_unlock"
         const val KEY_HOURLY_CHANGE = "hourly_change"
         const val KEY_CHANGE_INTERVAL = "change_interval"
+        const val KEY_WALLPAPER_DIM_OPACITY = "wallpaper_dim_opacity"
+        const val DEFAULT_WALLPAPER_DIM_OPACITY = 0f
         const val PREFERENCES_NAME = "wallpaper_settings"
     }
 }

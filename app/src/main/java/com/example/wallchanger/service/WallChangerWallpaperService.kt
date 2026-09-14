@@ -11,6 +11,7 @@ import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.net.Uri
 import android.os.Build
@@ -256,6 +257,7 @@ class WallChangerWallpaperService : WallpaperService() {
                         canvas.drawBitmap(from, 0f, 0f, paint)
                         paint.alpha = (alpha * 255).toInt()
                         canvas.drawBitmap(to, 0f, 0f, paint)
+                        drawDimOverlay(canvas)
                     } finally {
                         surfaceHolder.unlockCanvasAndPost(canvas)
                     }
@@ -267,9 +269,26 @@ class WallChangerWallpaperService : WallpaperService() {
             val canvas: Canvas = surfaceHolder.lockCanvas() ?: return
             try {
                 canvas.drawBitmap(bitmap, 0f, 0f, null)
+                drawDimOverlay(canvas)
             } finally {
                 surfaceHolder.unlockCanvasAndPost(canvas)
             }
+        }
+
+        private fun drawDimOverlay(canvas: Canvas) {
+            val alpha = (wallpaperSettings.wallpaperDimOpacity * 255).toInt()
+            if (alpha == 0) return
+            val paint = Paint().apply {
+                color = Color.BLACK
+                this.alpha = alpha
+            }
+            canvas.drawRect(
+                0f,
+                0f,
+                canvas.width.toFloat(),
+                canvas.height.toFloat(),
+                paint,
+            )
         }
     }
 }

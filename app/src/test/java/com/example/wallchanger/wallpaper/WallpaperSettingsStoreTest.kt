@@ -28,6 +28,7 @@ class WallpaperSettingsStoreTest {
         val store = WallpaperSettingsStore(context)
 
         assertSame(WallpaperChangeInterval.ONE_HOUR, store.wallpaperChangeInterval)
+        assertEquals(0f, store.wallpaperDimOpacity, 0f)
     }
 
     @Test
@@ -35,12 +36,14 @@ class WallpaperSettingsStoreTest {
         WallpaperSettingsStore(context).apply {
             changeOnUnlockEnabled = false
             wallpaperChangeInterval = WallpaperChangeInterval.FIFTEEN_MINUTES
+            wallpaperDimOpacity = 0.35f
         }
 
         val reloaded = WallpaperSettingsStore(context)
 
         assertFalse(reloaded.changeOnUnlockEnabled)
         assertSame(WallpaperChangeInterval.FIFTEEN_MINUTES, reloaded.wallpaperChangeInterval)
+        assertEquals(0.35f, reloaded.wallpaperDimOpacity, 0f)
     }
 
     @Test
@@ -52,7 +55,21 @@ class WallpaperSettingsStoreTest {
         store.wallpaperChangeInterval = WallpaperChangeInterval.OFF
 
         assertEquals(1, changes)
+        store.wallpaperDimOpacity = 0.25f
+
+        assertEquals(2, changes)
         store.unregisterChangeListener(listener)
+    }
+
+    @Test
+    fun dimOpacity_isClampedToValidRange() {
+        val store = WallpaperSettingsStore(context)
+
+        store.wallpaperDimOpacity = 2f
+        assertEquals(1f, store.wallpaperDimOpacity, 0f)
+
+        store.wallpaperDimOpacity = -1f
+        assertEquals(0f, store.wallpaperDimOpacity, 0f)
     }
 
     @Test

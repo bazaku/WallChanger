@@ -15,15 +15,18 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import com.example.wallchanger.wallpaper.LastWallpaperStore
+import com.example.wallchanger.wallpaper.WallpaperSettingsStore
 import com.example.wallchanger.data.WallpaperPositionStore
 
 enum class AppTab(
@@ -42,6 +45,18 @@ fun AppNavigation(
     wallpaperPositionStore: WallpaperPositionStore,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
+    val wallpaperSettings = remember(context) { WallpaperSettingsStore(context) }
+    var wallpaperDimOpacity by remember(wallpaperSettings) {
+        mutableStateOf(wallpaperSettings.wallpaperDimOpacity)
+    }
+    DisposableEffect(wallpaperSettings) {
+        val listener = wallpaperSettings.registerChangeListener {
+            wallpaperDimOpacity = wallpaperSettings.wallpaperDimOpacity
+        }
+        onDispose { wallpaperSettings.unregisterChangeListener(listener) }
+    }
+
     var selectedTabName by rememberSaveable { mutableStateOf(AppTab.FOLDERS.name) }
     var folderListIsTopLevel by rememberSaveable { mutableStateOf(true) }
     var previewEditImage by remember { mutableStateOf<Pair<Uri, Uri>?>(null) }
@@ -54,6 +69,7 @@ fun AppNavigation(
         lastWallpaperStore = lastWallpaperStore,
         wallpaperPositionStore = wallpaperPositionStore,
         wallpaperAlpha = if (selectedTab == AppTab.PREVIEW) 1f else 0.5f,
+        wallpaperDimOpacity = if (selectedTab == AppTab.PREVIEW) wallpaperDimOpacity else 0f,
         modifier = modifier,
     ) {
         Scaffold(
