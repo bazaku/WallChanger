@@ -35,6 +35,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -45,6 +46,7 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
 import androidx.documentfile.provider.DocumentFile
 import androidx.compose.animation.AnimatedContentTransitionScope
+import com.example.wallchanger.data.AppDatabase
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.navigation.compose.NavHost
@@ -57,13 +59,19 @@ import com.example.wallchanger.data.moveDestinations
 import com.example.wallchanger.data.regrantPrompt
 import com.example.wallchanger.service.WallChangerWallpaperService
 import com.example.wallchanger.wallpaper.LastWallpaperStore
+import com.example.wallchanger.wallpaper.DocumentFileImageSource
 import com.example.wallchanger.wallpaper.isWallChangerLiveWallpaperActive
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 internal fun visibleFolders(
     folders: List<WatchedFolder>,
     pendingRemoval: Set<String>,
-): List<WatchedFolder> = folders.filterNot { it.uri in pendingRemoval }.sortedBy { it.displayName }
+    emptyFolders: Set<String> = emptySet(),
+): List<WatchedFolder> = folders
+    .filterNot { it.uri in pendingRemoval }
+    .sortedWith(compareBy<WatchedFolder> { it.uri in emptyFolders }.thenBy { it.displayName })
 
 internal fun isTopLevelFolderRoute(route: String?): Boolean = route == "list"
 
@@ -244,7 +252,21 @@ private fun FolderListContent(
     var pendingRemoval by remember { mutableStateOf(emptySet<String>()) }
 
     LaunchedEffect(folders) {
-        pendingRemoval = pendingRemoval.filterTo(mutableSetOf()) { uri -> folders.any { it.uri == uri } }
+        val folderUris = folders.mapTo(mutableSetOf()) { it.uri }
+        pendingRemoval = pendingRemoval.intersect(folderUris)
+    }
+
+    val emptyFolders by produceState<Set<String>?>(initialValue = null, folders) {
+        val imageSource = DocumentFileImageSource(
+            context,
+            AppDatabase.getInstance(context).folderImageCacheDao(),
+        )
+        val imageCounts = withContext(Dispatchers.IO) {
+            folders.associate { folder ->
+                folder.uri to imageSource.getCachedImages(Uri.parse(folder.uri)).size
+            }
+        }
+        value = imageCounts.filterValues { it == 0 }.keys
     }
 
     DisposableEffect(lifecycleOwner) {
@@ -308,7 +330,7 @@ private fun FolderListContent(
             }
             Spacer(modifier = Modifier.height(8.dp))
             LazyColumn {
-                items(visibleFolders(folders, pendingRemoval), key = { it.uri }) { folder ->
+                items(visibleFolders(folders, pendingRemoval, emptyFolders.orEmpty()), key = { it.uri }) { folder ->
                     FolderRow(
                         folder = folder,
                         isCurrent = isCurrentWallpaperFolder(folder.uri, currentFolderUri),

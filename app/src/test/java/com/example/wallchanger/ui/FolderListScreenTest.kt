@@ -16,6 +16,16 @@ class FolderListScreenTest {
     }
 
     @Test
+    fun visibleFoldersMovesEmptyFoldersToBottom() {
+        val folders = listOf(folder("uri-empty", "Alpha"), folder("uri-full", "Beta"))
+
+        assertEquals(
+            listOf("Beta", "Alpha"),
+            visibleFolders(folders, emptySet(), setOf("uri-empty")).map { it.displayName },
+        )
+    }
+
+    @Test
     fun visibleFoldersOmitsPendingRemovals() {
         val folders = listOf(folder("uri-a", "Alpha"), folder("uri-b", "Beta"))
 
