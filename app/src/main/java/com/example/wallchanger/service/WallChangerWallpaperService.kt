@@ -1,6 +1,7 @@
 package com.example.wallchanger.service
 
 import android.app.AlarmManager
+import android.app.KeyguardManager
 import android.app.PendingIntent
 import android.app.WallpaperColors
 import android.content.BroadcastReceiver
@@ -75,6 +76,7 @@ class WallChangerWallpaperService : WallpaperService() {
         private var settingsChangeListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
         private var receiverRegistered = false
         private val alarmManager: AlarmManager = getSystemService(AlarmManager::class.java)
+        private val keyguardManager: KeyguardManager = getSystemService(KeyguardManager::class.java)
 
         private val rotateAlarmIntent: PendingIntent = PendingIntent.getBroadcast(
             this@WallChangerWallpaperService,
@@ -99,9 +101,9 @@ class WallChangerWallpaperService : WallpaperService() {
 
         private val userPresentReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                if (intent.action == Intent.ACTION_USER_PRESENT &&
-                    wallpaperSettings.changeOnUnlockEnabled
-                ) {
+                if (intent.action != Intent.ACTION_USER_PRESENT) return
+                if (hourlyScheduler.consumeUnlockSkip()) return
+                if (wallpaperSettings.changeOnUnlockEnabled) {
                     rotate()
                 }
             }
@@ -112,6 +114,7 @@ class WallChangerWallpaperService : WallpaperService() {
                 if (intent.action == ACTION_ROTATE_DUE &&
                     wallpaperSettings.wallpaperChangeInterval != WallpaperChangeInterval.OFF
                 ) {
+                    hourlyScheduler.recordTimerRotation(keyguardManager.isKeyguardLocked)
                     rotate(animate = false)
                 }
             }

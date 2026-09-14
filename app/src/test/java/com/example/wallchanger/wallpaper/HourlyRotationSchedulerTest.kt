@@ -87,6 +87,33 @@ class HourlyRotationSchedulerTest {
         assertEquals(1, alarms.cancelCount)
     }
 
+    @Test
+    fun timerRotationWhileLocked_skipsTheNextUnlockOnly() {
+        val scheduler = HourlyRotationScheduler(
+            setAlarm = {},
+            cancelAlarm = {},
+            elapsedRealtimeMs = { 0L },
+        )
+
+        scheduler.recordTimerRotation(deviceLocked = true)
+
+        assertEquals(true, scheduler.consumeUnlockSkip())
+        assertEquals(false, scheduler.consumeUnlockSkip())
+    }
+
+    @Test
+    fun timerRotationWhileUnlocked_doesNotSkipUnlock() {
+        val scheduler = HourlyRotationScheduler(
+            setAlarm = {},
+            cancelAlarm = {},
+            elapsedRealtimeMs = { 0L },
+        )
+
+        scheduler.recordTimerRotation(deviceLocked = false)
+
+        assertEquals(false, scheduler.consumeUnlockSkip())
+    }
+
     private class FakeAlarms {
         val setCalls = mutableListOf<Long>()
         var cancelCount = 0

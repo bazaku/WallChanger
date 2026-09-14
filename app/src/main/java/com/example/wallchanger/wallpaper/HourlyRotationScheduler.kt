@@ -5,6 +5,8 @@ class HourlyRotationScheduler(
     private val cancelAlarm: () -> Unit,
     private val elapsedRealtimeMs: () -> Long,
 ) {
+    private var timerRotationWhileLocked = false
+
     fun arm(intervalMs: Long) {
         setAlarm(elapsedRealtimeMs() + intervalMs)
     }
@@ -15,6 +17,16 @@ class HourlyRotationScheduler(
 
     fun sync(intervalMs: Long) {
         if (intervalMs > 0L) arm(intervalMs) else cancel()
+    }
+
+    fun recordTimerRotation(deviceLocked: Boolean) {
+        if (deviceLocked) timerRotationWhileLocked = true
+    }
+
+    fun consumeUnlockSkip(): Boolean {
+        val shouldSkip = timerRotationWhileLocked
+        timerRotationWhileLocked = false
+        return shouldSkip
     }
 
     companion object {
