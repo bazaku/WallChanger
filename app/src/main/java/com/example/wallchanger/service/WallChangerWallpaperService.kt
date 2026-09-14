@@ -112,7 +112,7 @@ class WallChangerWallpaperService : WallpaperService() {
                 if (intent.action == ACTION_ROTATE_DUE &&
                     wallpaperSettings.wallpaperChangeInterval != WallpaperChangeInterval.OFF
                 ) {
-                    rotate()
+                    rotate(animate = false)
                 }
             }
         }
@@ -202,7 +202,7 @@ class WallChangerWallpaperService : WallpaperService() {
             }
         }
 
-        private fun rotate() {
+        private fun rotate(animate: Boolean = true) {
             scope.launch {
                 try {
                     val next = wallpaperUpdater.pickNext() ?: return@launch
@@ -222,7 +222,11 @@ class WallChangerWallpaperService : WallpaperService() {
                         )
                     } ?: return@launch
 
-                    crossfade(currentBitmap, nextBitmap)
+                    if (animate) {
+                        crossfade(currentBitmap, nextBitmap)
+                    } else {
+                        drawStatic(nextBitmap)
+                    }
                     currentBitmap = nextBitmap
                     updateColors(nextBitmap)
                 } finally {
