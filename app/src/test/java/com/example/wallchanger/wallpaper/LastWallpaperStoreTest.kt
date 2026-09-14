@@ -35,6 +35,18 @@ class LastWallpaperStoreTest {
     }
 
     @Test
+    fun requestWallpaperReload_notifiesRegisteredListener() {
+        val store = LastWallpaperStore(RuntimeEnvironment.getApplication())
+        var notifications = 0
+        val listener = store.registerWallpaperReloadListener { notifications++ }
+
+        store.requestWallpaperReload()
+
+        assertEquals(1, notifications)
+        store.unregisterWallpaperReloadListener(listener)
+    }
+
+    @Test
     fun set_storesImageAndFolderUri() {
         val store = LastWallpaperStore(RuntimeEnvironment.getApplication())
         val image = Uri.parse("content://images/photo.jpg")

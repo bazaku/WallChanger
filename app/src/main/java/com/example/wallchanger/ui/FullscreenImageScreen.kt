@@ -44,6 +44,9 @@ fun FullscreenImageScreen(
     folderUri: Uri,
     wallpaperPositionStore: WallpaperPositionStore,
     onDismiss: () -> Unit,
+    startInEditMode: Boolean = false,
+    onEditFinished: (() -> Unit)? = null,
+    onEditSaved: (() -> Unit)? = null,
 ) {
     val pagerState = rememberPagerState(initialPage = initialIndex) { images.size }
     val savedPositions by wallpaperPositionStore.observeForFolder(folderUri)
@@ -55,24 +58,28 @@ fun FullscreenImageScreen(
         }
     }
     val scope = rememberCoroutineScope()
-    var adjusting by remember { mutableStateOf(false) }
-    var draftPosition by remember { mutableStateOf(WallpaperPosition.centered()) }
+    val currentUri = images.getOrNull(pagerState.currentPage)
+    val savedPosition = currentUri?.let { positionByUri[it.toString()] } ?: WallpaperPosition.centered()
+    var adjusting by remember { mutableStateOf(startInEditMode) }
+    var draftPosition by remember(currentUri, savedPosition) { mutableStateOf(savedPosition) }
     val latestDragHandler by androidx.compose.runtime.rememberUpdatedState<(Offset, IntSize) -> Unit>(
         newValue = { dragAmount, viewport ->
             draftPosition = draftPosition.draggedBy(dragAmount, viewport)
         },
     )
-    val currentUri = images.getOrNull(pagerState.currentPage)
-    val savedPosition = currentUri?.let { positionByUri[it.toString()] } ?: WallpaperPosition.centered()
 
-    androidx.compose.runtime.LaunchedEffect(currentUri, adjusting, savedPosition) {
-        if (!adjusting) draftPosition = savedPosition
+    fun finishAdjustment() {
+        if (onEditFinished != null) {
+            onEditFinished()
+        } else {
+            adjusting = false
+            draftPosition = savedPosition
+        }
     }
 
     BackHandler {
         if (adjusting) {
-            adjusting = false
-            draftPosition = savedPosition
+            finishAdjustment()
         } else {
             onDismiss()
         }
@@ -132,10 +139,7 @@ fun FullscreenImageScreen(
                     Icon(Icons.Filled.Refresh, contentDescription = "Reset position", tint = Color.White)
                 }
                 IconButton(
-                    onClick = {
-                        adjusting = false
-                        draftPosition = savedPosition
-                    },
+                    onClick = ::finishAdjustment,
                 ) {
                     Icon(Icons.Filled.Close, contentDescription = "Cancel", tint = Color.White)
                 }
@@ -145,7 +149,8 @@ fun FullscreenImageScreen(
                         val position = draftPosition
                         scope.launch {
                             wallpaperPositionStore.save(uri, folderUri, position.focalX, position.focalY)
-                            adjusting = false
+                            onEditSaved?.invoke()
+                            finishAdjustment()
                         }
                     },
                 ) {

@@ -24,6 +24,10 @@ class LastWallpaperStore(context: Context) {
         prefs.edit().putLong(KEY_ROTATE_REQUEST, System.currentTimeMillis()).apply()
     }
 
+    fun requestWallpaperReload() {
+        prefs.edit().putLong(KEY_RELOAD_REQUEST, System.currentTimeMillis()).apply()
+    }
+
     suspend fun requestRotateAndAwaitUpdate(timeoutMs: Long = 3000): Boolean {
         return withTimeoutOrNull(timeoutMs) {
             suspendCancellableCoroutine<Boolean> { cont ->
@@ -55,6 +59,20 @@ class LastWallpaperStore(context: Context) {
         prefs.unregisterOnSharedPreferenceChangeListener(listener)
     }
 
+    fun registerWallpaperReloadListener(
+        onReloadRequested: () -> Unit,
+    ): SharedPreferences.OnSharedPreferenceChangeListener {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == KEY_RELOAD_REQUEST) onReloadRequested()
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        return listener
+    }
+
+    fun unregisterWallpaperReloadListener(listener: SharedPreferences.OnSharedPreferenceChangeListener) {
+        prefs.unregisterOnSharedPreferenceChangeListener(listener)
+    }
+
     fun registerUriChangeListener(
         onUriChanged: () -> Unit,
     ): SharedPreferences.OnSharedPreferenceChangeListener {
@@ -74,5 +92,6 @@ class LastWallpaperStore(context: Context) {
         const val KEY_URI = "uri"
         const val KEY_FOLDER_URI = "folder_uri"
         const val KEY_ROTATE_REQUEST = "rotate_request"
+        const val KEY_RELOAD_REQUEST = "reload_request"
     }
 }

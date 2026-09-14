@@ -1,5 +1,6 @@
 package com.example.wallchanger.ui
 
+import android.net.Uri
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -16,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -42,9 +44,11 @@ fun AppNavigation(
 ) {
     var selectedTabName by rememberSaveable { mutableStateOf(AppTab.FOLDERS.name) }
     var folderListIsTopLevel by rememberSaveable { mutableStateOf(true) }
+    var previewEditImage by remember { mutableStateOf<Pair<Uri, Uri>?>(null) }
     val selectedTab = AppTab.valueOf(selectedTabName)
     val showBottomNavigation =
-        selectedTab == AppTab.PREVIEW || selectedTab == AppTab.SETTINGS || folderListIsTopLevel
+        previewEditImage == null &&
+            (selectedTab == AppTab.PREVIEW || selectedTab == AppTab.SETTINGS || folderListIsTopLevel)
 
     WallpaperBackdrop(
         lastWallpaperStore = lastWallpaperStore,
@@ -62,6 +66,7 @@ fun AppNavigation(
                         selectedTab = selectedTab,
                         onTabSelected = { tab ->
                             selectedTabName = tab.name
+                            previewEditImage = null
                             if (tab == AppTab.FOLDERS) {
                                 folderListIsTopLevel = true
                             }
@@ -86,10 +91,29 @@ fun AppNavigation(
 
                     AppTab.PREVIEW -> PreviewScreen(
                         onChangeWallpaper = { onResult -> viewModel.applyWallpaperNow(onResult) },
+                        lastWallpaperStore = lastWallpaperStore,
+                        onEditPosition = { imageUri, folderUri ->
+                            previewEditImage = imageUri to folderUri
+                        },
                         modifier = Modifier.fillMaxSize(),
                     )
 
                     AppTab.SETTINGS -> SettingsScreen(modifier = Modifier.fillMaxSize())
+                }
+
+                if (selectedTab == AppTab.PREVIEW) {
+                    previewEditImage?.let { (imageUri, folderUri) ->
+                        FullscreenImageScreen(
+                            images = listOf(imageUri),
+                            initialIndex = 0,
+                            folderUri = folderUri,
+                            wallpaperPositionStore = wallpaperPositionStore,
+                            startInEditMode = true,
+                            onDismiss = { previewEditImage = null },
+                            onEditFinished = { previewEditImage = null },
+                            onEditSaved = { lastWallpaperStore.requestWallpaperReload() },
+                        )
+                    }
                 }
             }
         }

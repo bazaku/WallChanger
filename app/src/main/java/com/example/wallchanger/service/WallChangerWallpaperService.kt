@@ -71,6 +71,7 @@ class WallChangerWallpaperService : WallpaperService() {
         private var currentBitmap: Bitmap? = null
         private var currentColors: WallpaperColors? = null
         private var rotateRequestListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
+        private var wallpaperReloadListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
         private var settingsChangeListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
         private var receiverRegistered = false
         private val alarmManager: AlarmManager = getSystemService(AlarmManager::class.java)
@@ -133,6 +134,9 @@ class WallChangerWallpaperService : WallpaperService() {
             }
 
             rotateRequestListener = lastWallpaperStore.registerRotateRequestListener { rotate() }
+            wallpaperReloadListener = lastWallpaperStore.registerWallpaperReloadListener {
+                lastWallpaperStore.get()?.let { uri -> drawExisting(uri) }
+            }
             settingsChangeListener = wallpaperSettings.registerChangeListener {
                 hourlyScheduler.sync(wallpaperSettings.wallpaperChangeInterval.durationMs)
             }
@@ -158,6 +162,7 @@ class WallChangerWallpaperService : WallpaperService() {
                 receiverRegistered = false
             }
             rotateRequestListener?.let { lastWallpaperStore.unregisterRotateRequestListener(it) }
+            wallpaperReloadListener?.let { lastWallpaperStore.unregisterWallpaperReloadListener(it) }
             settingsChangeListener?.let { wallpaperSettings.unregisterChangeListener(it) }
             hourlyScheduler.cancel()
             scope.cancel()
