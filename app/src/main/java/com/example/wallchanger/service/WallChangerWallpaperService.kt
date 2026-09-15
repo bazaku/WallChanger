@@ -19,7 +19,6 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.service.wallpaper.WallpaperService
-import android.util.Log
 import android.view.SurfaceHolder
 import androidx.core.content.ContextCompat
 import com.example.wallchanger.data.AndroidUriPermissionManager
@@ -33,6 +32,7 @@ import com.example.wallchanger.wallpaper.LastWallpaperStore
 import com.example.wallchanger.wallpaper.WallpaperUpdater
 import com.example.wallchanger.wallpaper.WallpaperChangeInterval
 import com.example.wallchanger.wallpaper.WallpaperSettingsStore
+import com.example.wallchanger.wallpaper.shouldApplyWallpaperDim
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -143,6 +143,7 @@ class WallChangerWallpaperService : WallpaperService() {
             }
             settingsChangeListener = wallpaperSettings.registerChangeListener {
                 hourlyScheduler.sync(wallpaperSettings.wallpaperChangeInterval.durationMs)
+                currentBitmap?.let { drawStatic(it) }
             }
 
             lastWallpaperStore.get()?.let { uri -> drawExisting(uri) }
@@ -225,6 +226,7 @@ class WallChangerWallpaperService : WallpaperService() {
                             position,
                         )
                     } ?: return@launch
+                    updateColors(nextBitmap)
 
                     if (animate) {
                         crossfade(currentBitmap, nextBitmap)
@@ -232,7 +234,6 @@ class WallChangerWallpaperService : WallpaperService() {
                         drawStatic(nextBitmap)
                     }
                     currentBitmap = nextBitmap
-                    updateColors(nextBitmap)
                 } finally {
                     hourlyScheduler.sync(wallpaperSettings.wallpaperChangeInterval.durationMs)
                 }
@@ -277,7 +278,12 @@ class WallChangerWallpaperService : WallpaperService() {
 
         private fun drawDimOverlay(canvas: Canvas) {
             val alpha = (wallpaperSettings.wallpaperDimOpacity * 255).toInt()
-            if (alpha == 0) return
+            if (alpha == 0 ||
+                !shouldApplyWallpaperDim(
+                    wallpaperSettings.dimOnlyOnLightWallpaper,
+                    currentColors?.primaryColor?.luminance(),
+                )
+            ) return
             val paint = Paint().apply {
                 color = Color.BLACK
                 this.alpha = alpha

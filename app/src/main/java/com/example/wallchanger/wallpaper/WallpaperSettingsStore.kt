@@ -55,13 +55,20 @@ class WallpaperSettingsStore(context: Context) {
                 .apply()
         }
 
+    var dimOnlyOnLightWallpaper: Boolean
+        get() = preferences.getBoolean(KEY_DIM_ONLY_ON_LIGHT_WALLPAPER, DEFAULT_DIM_ONLY_ON_LIGHT_WALLPAPER)
+        set(enabled) {
+            preferences.edit().putBoolean(KEY_DIM_ONLY_ON_LIGHT_WALLPAPER, enabled).apply()
+        }
+
     fun registerChangeListener(
         onChanged: () -> Unit,
     ): SharedPreferences.OnSharedPreferenceChangeListener {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (key == KEY_CHANGE_ON_UNLOCK ||
                 key == KEY_CHANGE_INTERVAL ||
-                key == KEY_WALLPAPER_DIM_OPACITY
+                key == KEY_WALLPAPER_DIM_OPACITY ||
+                key == KEY_DIM_ONLY_ON_LIGHT_WALLPAPER
             ) {
                 onChanged()
             }
@@ -82,6 +89,8 @@ class WallpaperSettingsStore(context: Context) {
         const val KEY_CHANGE_INTERVAL = "change_interval"
         const val KEY_WALLPAPER_DIM_OPACITY = "wallpaper_dim_opacity"
         const val DEFAULT_WALLPAPER_DIM_OPACITY = 0f
+        const val KEY_DIM_ONLY_ON_LIGHT_WALLPAPER = "dim_only_on_light_wallpaper"
+        const val DEFAULT_DIM_ONLY_ON_LIGHT_WALLPAPER = false
         const val PREFERENCES_NAME = "wallpaper_settings"
     }
 }

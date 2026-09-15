@@ -50,9 +50,13 @@ fun AppNavigation(
     var wallpaperDimOpacity by remember(wallpaperSettings) {
         mutableStateOf(wallpaperSettings.wallpaperDimOpacity)
     }
+    var dimOnlyOnLightWallpaper by remember(wallpaperSettings) {
+        mutableStateOf(wallpaperSettings.dimOnlyOnLightWallpaper)
+    }
     DisposableEffect(wallpaperSettings) {
         val listener = wallpaperSettings.registerChangeListener {
             wallpaperDimOpacity = wallpaperSettings.wallpaperDimOpacity
+            dimOnlyOnLightWallpaper = wallpaperSettings.dimOnlyOnLightWallpaper
         }
         onDispose { wallpaperSettings.unregisterChangeListener(listener) }
     }
@@ -70,6 +74,11 @@ fun AppNavigation(
         wallpaperPositionStore = wallpaperPositionStore,
         wallpaperAlpha = if (selectedTab == AppTab.PREVIEW) 1f else 0.5f,
         wallpaperDimOpacity = if (selectedTab == AppTab.PREVIEW) wallpaperDimOpacity else 0f,
+        dimOnlyOnLightWallpaper = if (selectedTab == AppTab.PREVIEW) {
+            dimOnlyOnLightWallpaper
+        } else {
+            false
+        },
         modifier = modifier,
     ) {
         Scaffold(

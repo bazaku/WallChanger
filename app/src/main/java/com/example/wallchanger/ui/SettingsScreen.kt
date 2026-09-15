@@ -42,6 +42,9 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
     var wallpaperDimOpacity by remember(settings) {
         mutableStateOf(settings.wallpaperDimOpacity)
     }
+    var dimOnlyOnLightWallpaper by remember(settings) {
+        mutableStateOf(settings.dimOnlyOnLightWallpaper)
+    }
 
     Scaffold(
         modifier = modifier,
@@ -88,6 +91,14 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                 onOpacityChanged = { opacity ->
                     wallpaperDimOpacity = opacity
                     settings.wallpaperDimOpacity = opacity
+                },
+            )
+            WallpaperSettingRow(
+                label = "Dim only on light wallpaper",
+                checked = dimOnlyOnLightWallpaper,
+                onCheckedChange = { enabled ->
+                    dimOnlyOnLightWallpaper = enabled
+                    settings.dimOnlyOnLightWallpaper = enabled
                 },
             )
         }

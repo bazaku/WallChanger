@@ -4,6 +4,7 @@ import android.content.Context
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -29,6 +30,7 @@ class WallpaperSettingsStoreTest {
 
         assertSame(WallpaperChangeInterval.ONE_HOUR, store.wallpaperChangeInterval)
         assertEquals(0f, store.wallpaperDimOpacity, 0f)
+        assertFalse(store.dimOnlyOnLightWallpaper)
     }
 
     @Test
@@ -37,6 +39,7 @@ class WallpaperSettingsStoreTest {
             changeOnUnlockEnabled = false
             wallpaperChangeInterval = WallpaperChangeInterval.FIFTEEN_MINUTES
             wallpaperDimOpacity = 0.35f
+            dimOnlyOnLightWallpaper = true
         }
 
         val reloaded = WallpaperSettingsStore(context)
@@ -44,6 +47,7 @@ class WallpaperSettingsStoreTest {
         assertFalse(reloaded.changeOnUnlockEnabled)
         assertSame(WallpaperChangeInterval.FIFTEEN_MINUTES, reloaded.wallpaperChangeInterval)
         assertEquals(0.35f, reloaded.wallpaperDimOpacity, 0f)
+        assertTrue(reloaded.dimOnlyOnLightWallpaper)
     }
 
     @Test
@@ -58,6 +62,9 @@ class WallpaperSettingsStoreTest {
         store.wallpaperDimOpacity = 0.25f
 
         assertEquals(2, changes)
+        store.dimOnlyOnLightWallpaper = true
+
+        assertEquals(3, changes)
         store.unregisterChangeListener(listener)
     }
 

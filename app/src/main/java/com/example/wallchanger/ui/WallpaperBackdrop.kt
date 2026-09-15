@@ -1,6 +1,8 @@
 package com.example.wallchanger.ui
 
 import android.net.Uri
+import android.app.WallpaperManager
+import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
@@ -23,10 +25,18 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import coil.compose.AsyncImage
 import com.example.wallchanger.wallpaper.LastWallpaperStore
+import com.example.wallchanger.wallpaper.shouldApplyWallpaperDim
 
 internal fun existingWallpaperUri(context: android.content.Context, store: LastWallpaperStore): Uri? {
     val uri = store.get() ?: return null
     return uri.takeIf { DocumentFile.fromSingleUri(context, it)?.exists() == true }
+}
+
+private fun systemWallpaperPrimaryColorLuminance(context: android.content.Context): Float? {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1) return null
+    val colors = WallpaperManager.getInstance(context)
+        .getWallpaperColors(WallpaperManager.FLAG_SYSTEM) ?: return null
+    return colors.primaryColor?.luminance()
 }
 
 @Composable
@@ -35,6 +45,7 @@ internal fun WallpaperBackdrop(
     wallpaperPositionStore: WallpaperPositionStore,
     wallpaperAlpha: Float = 0.5f,
     wallpaperDimOpacity: Float = 0f,
+    dimOnlyOnLightWallpaper: Boolean = false,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
@@ -42,9 +53,13 @@ internal fun WallpaperBackdrop(
     val lifecycleOwner = LocalLifecycleOwner.current
     var backgroundUri by remember { mutableStateOf(existingWallpaperUri(context, lastWallpaperStore)) }
     var backgroundPosition by remember { mutableStateOf<WallpaperPosition?>(null) }
+    var wallpaperPrimaryColorLuminance by remember {
+        mutableStateOf(systemWallpaperPrimaryColorLuminance(context))
+    }
 
     LaunchedEffect(backgroundUri, wallpaperPositionStore) {
         backgroundPosition = null
+        wallpaperPrimaryColorLuminance = systemWallpaperPrimaryColorLuminance(context)
         backgroundUri?.let { uri ->
             wallpaperPositionStore.observe(uri).collect { position ->
                 backgroundPosition = position?.clamped()
@@ -56,6 +71,7 @@ internal fun WallpaperBackdrop(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 backgroundUri = existingWallpaperUri(context, lastWallpaperStore)
+                wallpaperPrimaryColorLuminance = systemWallpaperPrimaryColorLuminance(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -82,7 +98,9 @@ internal fun WallpaperBackdrop(
                 modifier = Modifier.matchParentSize(),
             )
         }
-        if (wallpaperDimOpacity > 0f) {
+        if (wallpaperDimOpacity > 0f &&
+            shouldApplyWallpaperDim(dimOnlyOnLightWallpaper, wallpaperPrimaryColorLuminance)
+        ) {
             Box(
                 modifier = Modifier
                     .matchParentSize()
