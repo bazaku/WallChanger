@@ -6,11 +6,11 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
 import android.provider.DocumentsContract
+import androidx.core.graphics.luminance
 import com.example.wallchanger.data.WallpaperPosition
 import com.example.wallchanger.data.WallpaperPositionStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlin.math.pow
 
 data class WallpaperColorInfo(
     val label: String,
@@ -29,6 +29,7 @@ data class WallpaperFileMetadata(
 
 data class WallpaperDebugInfo(
     val colors: List<WallpaperColorInfo>,
+    val sampledLuminance: WallpaperLuminanceInfo?,
     val imageUri: String?,
     val folderUri: String?,
     val position: WallpaperPosition?,
@@ -40,17 +41,28 @@ class WallpaperDebugInfoLoader(
     private val lastWallpaperStore: LastWallpaperStore,
     private val wallpaperPositionStore: WallpaperPositionStore,
 ) {
-    suspend fun load(): WallpaperDebugInfo = withContext(Dispatchers.IO) {
+    suspend fun load(): WallpaperDebugInfo {
+        val info = loadBase()
+        return info.copy(sampledLuminance = loadSampledLuminance(info.imageUri))
+    }
+
+    suspend fun loadBase(): WallpaperDebugInfo = withContext(Dispatchers.IO) {
         val imageUri = lastWallpaperStore.get()
         val folderUri = lastWallpaperStore.getFolderUri()
         WallpaperDebugInfo(
             colors = loadColors(),
+            sampledLuminance = null,
             imageUri = imageUri?.toString(),
             folderUri = folderUri,
             position = imageUri?.let { runCatching { wallpaperPositionStore.get(it) }.getOrNull() },
             fileMetadata = imageUri?.let { queryFileMetadata(it) },
         )
     }
+
+    suspend fun loadSampledLuminance(imageUri: String?): WallpaperLuminanceInfo? =
+        withContext(Dispatchers.IO) {
+            imageUri?.let { lastWallpaperStore.getSampledLuminance(Uri.parse(it)) }
+        }
 
     private fun loadColors(): List<WallpaperColorInfo> {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1) return emptyList()
@@ -124,21 +136,6 @@ private fun android.graphics.Color.toInfo(label: String): WallpaperColorInfo {
         argb = argb,
         luminance = calculateRelativeLuminance(argb),
     )
-}
-
-internal fun calculateRelativeLuminance(argb: Int): Double {
-    fun linearize(component: Int): Double {
-        val srgb = component / 255.0
-        return if (srgb <= 0.04045) {
-            srgb / 12.92
-        } else {
-            ((srgb + 0.055) / 1.055).pow(2.4)
-        }
-    }
-
-    return 0.2126 * linearize((argb shr 16) and 0xFF) +
-        0.7152 * linearize((argb shr 8) and 0xFF) +
-        0.0722 * linearize(argb and 0xFF)
 }
 
 private fun android.database.Cursor.stringOrNull(columnName: String): String? {

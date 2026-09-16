@@ -32,6 +32,7 @@ import com.example.wallchanger.wallpaper.LastWallpaperStore
 import com.example.wallchanger.wallpaper.WallpaperUpdater
 import com.example.wallchanger.wallpaper.WallpaperChangeInterval
 import com.example.wallchanger.wallpaper.WallpaperSettingsStore
+import com.example.wallchanger.wallpaper.calculateSampledBitmapLuminance
 import com.example.wallchanger.wallpaper.shouldApplyWallpaperDim
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -202,6 +203,11 @@ class WallChangerWallpaperService : WallpaperService() {
                     )
                 } ?: return@launch
                 currentBitmap = bitmap
+                withContext(Dispatchers.Default) {
+                    calculateSampledBitmapLuminance(bitmap)
+                }?.let { luminance ->
+                    lastWallpaperStore.setSampledLuminance(uri, luminance)
+                }
                 updateColors(bitmap)
                 drawStatic(bitmap)
             }
@@ -226,6 +232,11 @@ class WallChangerWallpaperService : WallpaperService() {
                             position,
                         )
                     } ?: return@launch
+                    withContext(Dispatchers.Default) {
+                        calculateSampledBitmapLuminance(nextBitmap)
+                    }?.let { luminance ->
+                        lastWallpaperStore.setSampledLuminance(next.imageUri, luminance)
+                    }
                     updateColors(nextBitmap)
 
                     if (animate) {

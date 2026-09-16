@@ -64,14 +64,24 @@ fun WallpaperDebugScreen(
     var reloadKey by remember { mutableIntStateOf(0) }
     var info by remember { mutableStateOf<WallpaperDebugInfo?>(null) }
     var error by remember { mutableStateOf<Throwable?>(null) }
+    var sampledLuminanceLoading by remember { mutableStateOf(false) }
 
     BackHandler(onBack = onBack)
 
     LaunchedEffect(loader, reloadKey) {
         error = null
-        info = runCatching { loader.load() }
+        sampledLuminanceLoading = false
+        info = runCatching { loader.loadBase() }
             .onFailure { error = it }
             .getOrNull()
+        val loadedInfo = info ?: return@LaunchedEffect
+        if (loadedInfo.imageUri != null) {
+            sampledLuminanceLoading = true
+            info = loadedInfo.copy(
+                sampledLuminance = loader.loadSampledLuminance(loadedInfo.imageUri),
+            )
+            sampledLuminanceLoading = false
+        }
     }
 
     DisposableEffect(lastWallpaperStore) {
@@ -124,6 +134,7 @@ fun WallpaperDebugScreen(
             else -> {
                 WallpaperDebugContent(
                     info = info!!,
+                    sampledLuminanceLoading = sampledLuminanceLoading,
                     modifier = Modifier
                         .padding(innerPadding)
                         .verticalScroll(rememberScrollState())
@@ -137,6 +148,7 @@ fun WallpaperDebugScreen(
 @Composable
 private fun WallpaperDebugContent(
     info: WallpaperDebugInfo,
+    sampledLuminanceLoading: Boolean,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -145,6 +157,25 @@ private fun WallpaperDebugContent(
                 DebugValueRow("Colors", "Unavailable")
             } else {
                 info.colors.forEach { color -> WallpaperColorRow(color) }
+            }
+        }
+
+        HorizontalDivider()
+
+        DebugSection(title = "Service-sampled pixel luminance") {
+            val luminance = info.sampledLuminance
+            if (luminance == null) {
+                DebugValueRow("Image", if (sampledLuminanceLoading) "Calculating…" else "Unavailable")
+            } else {
+                DebugValueRow(
+                    "Average relative luminance",
+                    formatLuminance(luminance.average),
+                )
+                DebugValueRow(
+                    "Decoded sample",
+                    "${luminance.sampledWidth} × ${luminance.sampledHeight} " +
+                        "(${luminance.sampledPixelCount} pixels)",
+                )
             }
         }
 
@@ -255,6 +286,9 @@ private fun formatPosition(position: WallpaperPosition?): String = position?.cla
 } ?: "Default (centered)"
 
 private fun formatArgb(argb: Int): String = "#%08X".format(Locale.US, argb)
+
+private fun formatLuminance(luminance: Double): String =
+    "%.3f (0 = black, 1 = white)".format(Locale.US, luminance)
 
 private fun formatFileSize(bytes: Long): String = "$bytes bytes"
 

@@ -64,4 +64,29 @@ class LastWallpaperStoreTest {
         assertNull(store.get())
         assertNull(store.getFolderUri())
     }
+
+    @Test
+    fun sampledLuminance_isStoredForMatchingImage() {
+        val store = LastWallpaperStore(RuntimeEnvironment.getApplication())
+        val image = Uri.parse("content://images/luminance.jpg")
+        val luminance = WallpaperLuminanceInfo(0.42, 100, 10, 10)
+
+        store.set(image, "content://folders/vacation")
+        store.setSampledLuminance(image, luminance)
+
+        assertEquals(luminance, store.getSampledLuminance(image))
+    }
+
+    @Test
+    fun set_newImage_clearsPreviousSampledLuminance() {
+        val store = LastWallpaperStore(RuntimeEnvironment.getApplication())
+        val firstImage = Uri.parse("content://images/first.jpg")
+        val secondImage = Uri.parse("content://images/second.jpg")
+
+        store.set(firstImage, "content://folders/vacation")
+        store.setSampledLuminance(firstImage, WallpaperLuminanceInfo(0.42, 100, 10, 10))
+        store.set(secondImage, "content://folders/vacation")
+
+        assertNull(store.getSampledLuminance(firstImage))
+    }
 }

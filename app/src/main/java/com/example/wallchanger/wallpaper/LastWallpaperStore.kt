@@ -14,9 +14,37 @@ class LastWallpaperStore(context: Context) {
     fun getFolderUri(): String? = prefs.getString(KEY_FOLDER_URI, null)
 
     fun set(uri: Uri, folderUri: String) {
-        prefs.edit()
+        val editor = prefs.edit()
             .putString(KEY_URI, uri.toString())
             .putString(KEY_FOLDER_URI, folderUri)
+        if (get() != uri) {
+            editor.remove(KEY_LUMINANCE_URI)
+                .remove(KEY_LUMINANCE_AVERAGE_BITS)
+                .remove(KEY_LUMINANCE_PIXEL_COUNT)
+                .remove(KEY_LUMINANCE_WIDTH)
+                .remove(KEY_LUMINANCE_HEIGHT)
+        }
+        editor.apply()
+    }
+
+    fun getSampledLuminance(uri: Uri): WallpaperLuminanceInfo? {
+        if (prefs.getString(KEY_LUMINANCE_URI, null) != uri.toString()) return null
+        if (!prefs.contains(KEY_LUMINANCE_AVERAGE_BITS)) return null
+        return WallpaperLuminanceInfo(
+            average = Double.fromBits(prefs.getLong(KEY_LUMINANCE_AVERAGE_BITS, 0L)),
+            sampledPixelCount = prefs.getInt(KEY_LUMINANCE_PIXEL_COUNT, 0),
+            sampledWidth = prefs.getInt(KEY_LUMINANCE_WIDTH, 0),
+            sampledHeight = prefs.getInt(KEY_LUMINANCE_HEIGHT, 0),
+        )
+    }
+
+    fun setSampledLuminance(uri: Uri, luminance: WallpaperLuminanceInfo) {
+        prefs.edit()
+            .putString(KEY_LUMINANCE_URI, uri.toString())
+            .putLong(KEY_LUMINANCE_AVERAGE_BITS, luminance.average.toBits())
+            .putInt(KEY_LUMINANCE_PIXEL_COUNT, luminance.sampledPixelCount)
+            .putInt(KEY_LUMINANCE_WIDTH, luminance.sampledWidth)
+            .putInt(KEY_LUMINANCE_HEIGHT, luminance.sampledHeight)
             .apply()
     }
 
@@ -91,6 +119,11 @@ class LastWallpaperStore(context: Context) {
         const val PREFS_NAME = "last_wallpaper"
         const val KEY_URI = "uri"
         const val KEY_FOLDER_URI = "folder_uri"
+        const val KEY_LUMINANCE_URI = "luminance_uri"
+        const val KEY_LUMINANCE_AVERAGE_BITS = "luminance_average_bits"
+        const val KEY_LUMINANCE_PIXEL_COUNT = "luminance_pixel_count"
+        const val KEY_LUMINANCE_WIDTH = "luminance_width"
+        const val KEY_LUMINANCE_HEIGHT = "luminance_height"
         const val KEY_ROTATE_REQUEST = "rotate_request"
         const val KEY_RELOAD_REQUEST = "reload_request"
     }
