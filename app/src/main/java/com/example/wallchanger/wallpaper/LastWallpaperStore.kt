@@ -115,6 +115,22 @@ class LastWallpaperStore(context: Context) {
         prefs.unregisterOnSharedPreferenceChangeListener(listener)
     }
 
+    fun registerSampledLuminanceChangeListener(
+        onLuminanceChanged: () -> Unit,
+    ): SharedPreferences.OnSharedPreferenceChangeListener {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == KEY_LUMINANCE_AVERAGE_BITS) onLuminanceChanged()
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        return listener
+    }
+
+    fun unregisterSampledLuminanceChangeListener(
+        listener: SharedPreferences.OnSharedPreferenceChangeListener,
+    ) {
+        prefs.unregisterOnSharedPreferenceChangeListener(listener)
+    }
+
     private companion object {
         const val PREFS_NAME = "last_wallpaper"
         const val KEY_URI = "uri"

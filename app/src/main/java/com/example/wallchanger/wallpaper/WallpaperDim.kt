@@ -4,10 +4,10 @@ const val LIGHT_WALLPAPER_LUMINANCE_THRESHOLD = 0.5f
 
 fun shouldApplyWallpaperDim(
     dimOnlyOnLightWallpaper: Boolean,
-    primaryColorLuminance: Float?,
+    overallLuminance: Float?,
 ): Boolean {
     if (!dimOnlyOnLightWallpaper) return true
-    return primaryColorLuminance?.let {
+    return overallLuminance?.let {
         it >= LIGHT_WALLPAPER_LUMINANCE_THRESHOLD
     } == true
 }

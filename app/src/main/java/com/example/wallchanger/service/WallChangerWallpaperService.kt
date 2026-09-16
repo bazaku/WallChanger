@@ -73,6 +73,7 @@ class WallChangerWallpaperService : WallpaperService() {
 
         private var currentBitmap: Bitmap? = null
         private var currentColors: WallpaperColors? = null
+        private var currentOverallLuminance: Float? = null
         private var rotateRequestListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
         private var wallpaperReloadListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
         private var settingsChangeListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
@@ -203,9 +204,11 @@ class WallChangerWallpaperService : WallpaperService() {
                     )
                 } ?: return@launch
                 currentBitmap = bitmap
-                withContext(Dispatchers.Default) {
+                val luminance = withContext(Dispatchers.Default) {
                     calculateSampledBitmapLuminance(bitmap)
-                }?.let { luminance ->
+                }
+                currentOverallLuminance = luminance?.average?.toFloat()
+                luminance?.let {
                     lastWallpaperStore.setSampledLuminance(uri, luminance)
                 }
                 updateColors(bitmap)
@@ -232,9 +235,11 @@ class WallChangerWallpaperService : WallpaperService() {
                             position,
                         )
                     } ?: return@launch
-                    withContext(Dispatchers.Default) {
+                    val luminance = withContext(Dispatchers.Default) {
                         calculateSampledBitmapLuminance(nextBitmap)
-                    }?.let { luminance ->
+                    }
+                    currentOverallLuminance = luminance?.average?.toFloat()
+                    luminance?.let {
                         lastWallpaperStore.setSampledLuminance(next.imageUri, luminance)
                     }
                     updateColors(nextBitmap)
@@ -292,7 +297,7 @@ class WallChangerWallpaperService : WallpaperService() {
             if (alpha == 0 ||
                 !shouldApplyWallpaperDim(
                     wallpaperSettings.dimOnlyOnLightWallpaper,
-                    currentColors?.primaryColor?.luminance(),
+                    currentOverallLuminance,
                 )
             ) return
             val paint = Paint().apply {
