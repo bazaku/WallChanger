@@ -141,7 +141,6 @@ private fun MoveDestFolderCell(
         )
         Text(
             text = folder.displayName,
-            color = MaterialTheme.colorScheme.onSurface,
             style = MaterialTheme.typography.labelSmall,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,

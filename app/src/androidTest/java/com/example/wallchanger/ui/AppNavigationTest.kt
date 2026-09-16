@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -77,5 +78,17 @@ class AppNavigationTest {
         composeRule.onNodeWithText("Change wallpaper on unlock").assertIsDisplayed()
         composeRule.onNodeWithText("Auto change wallpaper").assertIsDisplayed()
         composeRule.onNodeWithText("1 hour").assertIsDisplayed()
+    }
+
+    @Test
+    fun settingsScreenOpensWallpaperDebug() {
+        var opened = false
+        composeRule.setContent {
+            SettingsScreen(onOpenDebug = { opened = true })
+        }
+
+        composeRule.onNodeWithText("Wallpaper debug").performClick()
+
+        assertTrue(opened)
     }
 }

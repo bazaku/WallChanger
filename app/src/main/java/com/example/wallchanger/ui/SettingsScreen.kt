@@ -3,6 +3,7 @@ package com.example.wallchanger.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -30,7 +31,10 @@ import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(modifier: Modifier = Modifier) {
+fun SettingsScreen(
+    modifier: Modifier = Modifier,
+    onOpenDebug: () -> Unit = {},
+) {
     val context = LocalContext.current
     val settings = remember(context) { WallpaperSettingsStore(context) }
     var changeOnUnlockEnabled by remember(settings) {
@@ -54,14 +58,10 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                 title = {
                     Text(
                         text = "Settings",
-                        color = MaterialTheme.colorScheme.onSurface,
                     )
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = Color.Transparent,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
-                    actionIconContentColor = MaterialTheme.colorScheme.onSurface,
                 ),
             )
         },
@@ -101,7 +101,30 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                     settings.dimOnlyOnLightWallpaper = enabled
                 },
             )
+            WallpaperDebugSettingRow(onClick = onOpenDebug)
         }
+    }
+}
+
+@Composable
+private fun WallpaperDebugSettingRow(onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .clickable(onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            text = "Wallpaper debug",
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            text = "›",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.headlineSmall,
+        )
     }
 }
 
@@ -121,7 +144,6 @@ private fun WallpaperIntervalSetting(
         ) {
             Text(
                 text = "Auto change wallpaper",
-                color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f),
             )
             Text(
@@ -156,7 +178,6 @@ private fun WallpaperDimSetting(
         ) {
             Text(
                 text = "Dim wallpaper",
-                color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f),
             )
             Text(
@@ -188,7 +209,6 @@ private fun WallpaperSettingRow(
     ) {
         Text(
             text = label,
-            color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
         )
         Switch(

@@ -141,7 +141,6 @@ fun FolderRow(
                 Column(modifier = Modifier.padding(end = 8.dp)) {
                     Text(
                         folderRowTitle(folder, cachedImages.size),
-                        color = MaterialTheme.colorScheme.onSurface,
                     )
                     folderRowSubtitle(folder)?.let { subtitle ->
                         Text(

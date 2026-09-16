@@ -63,10 +63,12 @@ fun AppNavigation(
 
     var selectedTabName by rememberSaveable { mutableStateOf(AppTab.FOLDERS.name) }
     var folderListIsTopLevel by rememberSaveable { mutableStateOf(true) }
+    var wallpaperDebugIsOpen by rememberSaveable { mutableStateOf(false) }
     var previewEditImage by remember { mutableStateOf<Pair<Uri, Uri>?>(null) }
     val selectedTab = AppTab.valueOf(selectedTabName)
     val showBottomNavigation =
         previewEditImage == null &&
+            !wallpaperDebugIsOpen &&
             (selectedTab == AppTab.PREVIEW || selectedTab == AppTab.SETTINGS || folderListIsTopLevel)
 
     WallpaperBackdrop(
@@ -92,6 +94,7 @@ fun AppNavigation(
                         onTabSelected = { tab ->
                             selectedTabName = tab.name
                             previewEditImage = null
+                            wallpaperDebugIsOpen = false
                             if (tab == AppTab.FOLDERS) {
                                 folderListIsTopLevel = true
                             }
@@ -123,7 +126,19 @@ fun AppNavigation(
                         modifier = Modifier.fillMaxSize(),
                     )
 
-                    AppTab.SETTINGS -> SettingsScreen(modifier = Modifier.fillMaxSize())
+                    AppTab.SETTINGS -> if (wallpaperDebugIsOpen) {
+                        WallpaperDebugScreen(
+                            lastWallpaperStore = lastWallpaperStore,
+                            wallpaperPositionStore = wallpaperPositionStore,
+                            onBack = { wallpaperDebugIsOpen = false },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    } else {
+                        SettingsScreen(
+                            onOpenDebug = { wallpaperDebugIsOpen = true },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
                 }
 
                 if (selectedTab == AppTab.PREVIEW) {
