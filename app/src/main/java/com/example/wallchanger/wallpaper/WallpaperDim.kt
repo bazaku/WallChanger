@@ -1,6 +1,6 @@
 package com.example.wallchanger.wallpaper
 
-const val LIGHT_WALLPAPER_LUMINANCE_THRESHOLD = 0.5f
+const val LIGHT_WALLPAPER_LUMINANCE_THRESHOLD = 0.45f
 
 fun shouldApplyWallpaperDim(
     dimOnlyOnLightWallpaper: Boolean,
