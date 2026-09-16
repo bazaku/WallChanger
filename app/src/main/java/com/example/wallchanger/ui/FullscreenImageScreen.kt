@@ -2,6 +2,7 @@ package com.example.wallchanger.ui
 
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -31,11 +32,39 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.wallchanger.data.WallpaperPosition
 import com.example.wallchanger.data.WallpaperPositionStore
 import kotlinx.coroutines.launch
+
+@Composable
+private fun PhotoCompositionGrid(modifier: Modifier = Modifier) {
+    Canvas(
+        modifier = modifier.semantics {
+            contentDescription = "Photo composition grid"
+        },
+    ) {
+        val strokeWidth = 0.5.dp.toPx()
+        val lineColor = Color.White.copy(alpha = 0.8f)
+        val shadowColor = Color.Black.copy(alpha = 0.35f)
+        val verticalThird = size.width / 3f
+        val horizontalThird = size.height / 3f
+
+        // Keep the rule-of-thirds lines visible over both light and dark photos.
+        listOf(verticalThird, verticalThird * 2f).forEach { x ->
+            drawLine(shadowColor, Offset(x, 0f), Offset(x, size.height), strokeWidth * 2f)
+            drawLine(lineColor, Offset(x, 0f), Offset(x, size.height), strokeWidth)
+        }
+        listOf(horizontalThird, horizontalThird * 2f).forEach { y ->
+            drawLine(shadowColor, Offset(0f, y), Offset(size.width, y), strokeWidth * 2f)
+            drawLine(lineColor, Offset(0f, y), Offset(size.width, y), strokeWidth)
+        }
+    }
+}
 
 @Composable
 fun FullscreenImageScreen(
@@ -128,6 +157,9 @@ fun FullscreenImageScreen(
                         },
                     ),
             )
+        }
+        if (adjusting) {
+            PhotoCompositionGrid(modifier = Modifier.matchParentSize())
         }
         Row(
             modifier = Modifier
