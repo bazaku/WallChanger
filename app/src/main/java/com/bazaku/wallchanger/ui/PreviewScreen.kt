@@ -71,6 +71,15 @@ fun PreviewScreen(
                     containerColor = Color.Transparent,
                 ),
                 actions = {
+                    IconButton(onClick = {
+                        onChangeWallpaper { success ->
+                            if (!success) {
+                                Toast.makeText(context, "No changed", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    }) {
+                        Icon(Icons.Filled.Refresh, contentDescription = "Change wallpaper now")
+                    }
                     IconButton(
                         enabled = canEditPosition,
                         onClick = {
@@ -80,15 +89,6 @@ fun PreviewScreen(
                         },
                     ) {
                         Icon(Icons.Filled.Edit, contentDescription = "Adjust wallpaper position")
-                    }
-                    IconButton(onClick = {
-                        onChangeWallpaper { success ->
-                            if (!success) {
-                                Toast.makeText(context, "No changed", Toast.LENGTH_SHORT).show()
-                            }
-                        }
-                    }) {
-                        Icon(Icons.Filled.Refresh, contentDescription = "Change wallpaper now")
                     }
                 }
             )

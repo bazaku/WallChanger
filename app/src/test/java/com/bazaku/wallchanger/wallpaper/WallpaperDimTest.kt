@@ -12,10 +12,12 @@ class WallpaperDimTest {
     }
 
     @Test
-    fun lightOnlyDim_requiresLuminanceAtLeastPointSeven() {
-        assertTrue(shouldApplyWallpaperDim(true, 0.7f))
+    fun lightOnlyDim_requiresLuminanceAtLeastThreshold() {
+        assertTrue(shouldApplyWallpaperDim(true, LIGHT_WALLPAPER_LUMINANCE_THRESHOLD))
         assertTrue(shouldApplyWallpaperDim(true, 0.9f))
-        assertFalse(shouldApplyWallpaperDim(true, 0.69f))
+        assertFalse(
+            shouldApplyWallpaperDim(true, LIGHT_WALLPAPER_LUMINANCE_THRESHOLD - 0.01f),
+        )
         assertFalse(shouldApplyWallpaperDim(true, null))
     }
 }
