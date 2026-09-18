@@ -1,6 +1,6 @@
 ## Project status
 
-Wallpaper-changer app, package `com.example.wallchanger`. Watches user-picked folders (SAF), caches image lists in Room (12h TTL, stale-while-revalidate), and sets wallpaper (static or live) from a random pick on a schedule.
+Wallpaper-changer app, package `com.bazaku.wallchanger`. Watches user-picked folders (SAF), caches image lists in Room (12h TTL, stale-while-revalidate), and sets wallpaper (static or live) from a random pick on a schedule.
 
 ## Architecture
 

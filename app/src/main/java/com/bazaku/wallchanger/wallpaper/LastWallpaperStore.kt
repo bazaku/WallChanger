@@ -1,0 +1,146 @@
+package com.bazaku.wallchanger.wallpaper
+
+import android.content.Context
+import android.content.SharedPreferences
+import android.net.Uri
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
+
+class LastWallpaperStore(context: Context) {
+    private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    fun get(): Uri? = prefs.getString(KEY_URI, null)?.let(Uri::parse)
+
+    fun getFolderUri(): String? = prefs.getString(KEY_FOLDER_URI, null)
+
+    fun set(uri: Uri, folderUri: String) {
+        val editor = prefs.edit()
+            .putString(KEY_URI, uri.toString())
+            .putString(KEY_FOLDER_URI, folderUri)
+        if (get() != uri) {
+            editor.remove(KEY_LUMINANCE_URI)
+                .remove(KEY_LUMINANCE_AVERAGE_BITS)
+                .remove(KEY_LUMINANCE_PIXEL_COUNT)
+                .remove(KEY_LUMINANCE_WIDTH)
+                .remove(KEY_LUMINANCE_HEIGHT)
+        }
+        editor.apply()
+    }
+
+    fun getSampledLuminance(uri: Uri): WallpaperLuminanceInfo? {
+        if (prefs.getString(KEY_LUMINANCE_URI, null) != uri.toString()) return null
+        if (!prefs.contains(KEY_LUMINANCE_AVERAGE_BITS)) return null
+        return WallpaperLuminanceInfo(
+            average = Double.fromBits(prefs.getLong(KEY_LUMINANCE_AVERAGE_BITS, 0L)),
+            sampledPixelCount = prefs.getInt(KEY_LUMINANCE_PIXEL_COUNT, 0),
+            sampledWidth = prefs.getInt(KEY_LUMINANCE_WIDTH, 0),
+            sampledHeight = prefs.getInt(KEY_LUMINANCE_HEIGHT, 0),
+        )
+    }
+
+    fun setSampledLuminance(uri: Uri, luminance: WallpaperLuminanceInfo) {
+        prefs.edit()
+            .putString(KEY_LUMINANCE_URI, uri.toString())
+            .putLong(KEY_LUMINANCE_AVERAGE_BITS, luminance.average.toBits())
+            .putInt(KEY_LUMINANCE_PIXEL_COUNT, luminance.sampledPixelCount)
+            .putInt(KEY_LUMINANCE_WIDTH, luminance.sampledWidth)
+            .putInt(KEY_LUMINANCE_HEIGHT, luminance.sampledHeight)
+            .apply()
+    }
+
+    fun requestRotate() {
+        prefs.edit().putLong(KEY_ROTATE_REQUEST, System.currentTimeMillis()).apply()
+    }
+
+    fun requestWallpaperReload() {
+        prefs.edit().putLong(KEY_RELOAD_REQUEST, System.currentTimeMillis()).apply()
+    }
+
+    suspend fun requestRotateAndAwaitUpdate(timeoutMs: Long = 3000): Boolean {
+        return withTimeoutOrNull(timeoutMs) {
+            suspendCancellableCoroutine<Boolean> { cont ->
+                lateinit var listener: SharedPreferences.OnSharedPreferenceChangeListener
+                listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+                    if (key == KEY_URI) {
+                        prefs.unregisterOnSharedPreferenceChangeListener(listener)
+                        cont.resume(true) {}
+                    }
+                }
+                prefs.registerOnSharedPreferenceChangeListener(listener)
+                cont.invokeOnCancellation { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+                requestRotate()
+            }
+        } ?: false
+    }
+
+    fun registerRotateRequestListener(
+        onRotateRequested: () -> Unit,
+    ): SharedPreferences.OnSharedPreferenceChangeListener {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == KEY_ROTATE_REQUEST) onRotateRequested()
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        return listener
+    }
+
+    fun unregisterRotateRequestListener(listener: SharedPreferences.OnSharedPreferenceChangeListener) {
+        prefs.unregisterOnSharedPreferenceChangeListener(listener)
+    }
+
+    fun registerWallpaperReloadListener(
+        onReloadRequested: () -> Unit,
+    ): SharedPreferences.OnSharedPreferenceChangeListener {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == KEY_RELOAD_REQUEST) onReloadRequested()
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        return listener
+    }
+
+    fun unregisterWallpaperReloadListener(listener: SharedPreferences.OnSharedPreferenceChangeListener) {
+        prefs.unregisterOnSharedPreferenceChangeListener(listener)
+    }
+
+    fun registerUriChangeListener(
+        onUriChanged: () -> Unit,
+    ): SharedPreferences.OnSharedPreferenceChangeListener {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == KEY_URI) onUriChanged()
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        return listener
+    }
+
+    fun unregisterUriChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener) {
+        prefs.unregisterOnSharedPreferenceChangeListener(listener)
+    }
+
+    fun registerSampledLuminanceChangeListener(
+        onLuminanceChanged: () -> Unit,
+    ): SharedPreferences.OnSharedPreferenceChangeListener {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == KEY_LUMINANCE_AVERAGE_BITS) onLuminanceChanged()
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        return listener
+    }
+
+    fun unregisterSampledLuminanceChangeListener(
+        listener: SharedPreferences.OnSharedPreferenceChangeListener,
+    ) {
+        prefs.unregisterOnSharedPreferenceChangeListener(listener)
+    }
+
+    private companion object {
+        const val PREFS_NAME = "last_wallpaper"
+        const val KEY_URI = "uri"
+        const val KEY_FOLDER_URI = "folder_uri"
+        const val KEY_LUMINANCE_URI = "luminance_uri"
+        const val KEY_LUMINANCE_AVERAGE_BITS = "luminance_average_bits"
+        const val KEY_LUMINANCE_PIXEL_COUNT = "luminance_pixel_count"
+        const val KEY_LUMINANCE_WIDTH = "luminance_width"
+        const val KEY_LUMINANCE_HEIGHT = "luminance_height"
+        const val KEY_ROTATE_REQUEST = "rotate_request"
+        const val KEY_RELOAD_REQUEST = "reload_request"
+    }
+}

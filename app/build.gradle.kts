@@ -5,13 +5,13 @@ plugins {
 }
 
 android {
-    namespace = "com.example.wallchanger"
+    namespace = "com.bazaku.wallchanger"
     compileSdk {
         version = release(37)
     }
 
     defaultConfig {
-        applicationId = "com.example.wallchanger"
+        applicationId = "com.bazaku.wallchanger"
         minSdk = 26
         targetSdk = 37
         versionCode = 1
