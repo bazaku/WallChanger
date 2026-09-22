@@ -30,6 +30,17 @@ class ImagePreviewScreenTest {
     }
 
     @Test
+    fun confirmDeleteTitle_usesCorrectSingularAndPlural() {
+        assertEquals("Delete 1 image?", confirmDeleteTitle(1))
+        assertEquals("Delete 3 images?", confirmDeleteTitle(3))
+    }
+
+    @Test
+    fun deleteResultMessage_reportsPartialFailures() {
+        assertEquals("Deleted 2 of 3. 1 failed.", deleteResultMessage(deleted = 2, failed = 1))
+    }
+
+    @Test
     fun updateDraggedSelection_selectsUri() {
         val uri = "image-1"
 

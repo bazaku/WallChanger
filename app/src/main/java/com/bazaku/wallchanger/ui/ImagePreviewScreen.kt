@@ -135,6 +135,15 @@ private fun LazyGridState.uriAt(position: Offset, images: List<Uri>): Uri? {
 }
 
 private data class PendingMoveRetry(val images: List<Uri>, val dest: WatchedFolder)
+private data class PendingDeleteRetry(val images: List<Uri>)
+
+internal fun confirmDeleteTitle(selectedCount: Int): String =
+    "Delete $selectedCount ${if (selectedCount == 1) "image" else "images"}?"
+
+internal fun deleteResultMessage(deleted: Int, failed: Int): String = when {
+    failed == 0 -> "Deleted $deleted ${if (deleted == 1) "image" else "images"}"
+    else -> "Deleted $deleted of ${deleted + failed}. $failed failed."
+}
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -179,6 +188,7 @@ fun ImagePreviewScreen(
             wallpaperPositionStore,
         )
     }
+    val documents = remember(context) { AndroidDocumentsGateway(context) }
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     var imageEntries by remember(folder.uri) { mutableStateOf<List<ImageEntry>>(emptyList()) }
@@ -187,8 +197,10 @@ fun ImagePreviewScreen(
     var showScheduleDialog by remember { mutableStateOf(false) }
     var showWeightDialog by remember { mutableStateOf(false) }
     var showEmptyDestDialog by remember { mutableStateOf(false) }
+    var showDeleteConfirmation by remember { mutableStateOf(false) }
     var moving by remember { mutableStateOf(false) }
     var pendingRetry by remember { mutableStateOf<PendingMoveRetry?>(null) }
+    var pendingDeleteRetry by remember { mutableStateOf<PendingDeleteRetry?>(null) }
     var handledGrantTick by remember { mutableIntStateOf(0) }
     val gridState = rememberLazyGridState()
     val latestSelected by rememberUpdatedState(selected)
@@ -246,6 +258,40 @@ fun ImagePreviewScreen(
         }
     }
 
+    suspend fun runDelete(toDelete: List<Uri>) {
+        moving = true
+        pendingDeleteRetry = null
+        val failedForWrite = mutableListOf<Uri>()
+        var deleted = 0
+        var failed = 0
+        try {
+            withContext(Dispatchers.IO) {
+                toDelete.forEach { image ->
+                    try {
+                        if (documents.deleteDocument(image)) deleted++ else failed++
+                    } catch (_: SecurityException) {
+                        failed++
+                        failedForWrite += image
+                    }
+                }
+            }
+        } finally {
+            moving = false
+        }
+        imageEntries = loadImages(forceRebuild = true)
+        onSelectedChange(emptySet())
+        onSelectingChange(false)
+        pendingDeleteRetry = failedForWrite.takeIf { it.isNotEmpty() }?.let(::PendingDeleteRetry)
+        val snackbarResult = snackbarHostState.showSnackbar(
+            message = deleteResultMessage(deleted, failed),
+            actionLabel = failedForWrite.takeIf { it.isNotEmpty() }?.let { regrantActionLabel(folder.displayName) },
+            duration = SnackbarDuration.Long,
+        )
+        if (snackbarResult == SnackbarResult.ActionPerformed && failedForWrite.isNotEmpty()) {
+            onNeedsWriteGrant(folder)
+        }
+    }
+
     LaunchedEffect(folder.uri) {
         imageEntries = loadImages(forceRebuild = false)
     }
@@ -263,6 +309,8 @@ fun ImagePreviewScreen(
             val retry = pendingRetry
             if (retry != null) {
                 runMove(retry.images, retry.dest)
+            } else {
+                pendingDeleteRetry?.let { runDelete(it.images) }
             }
         }
     }
@@ -325,6 +373,15 @@ fun ImagePreviewScreen(
                                 ),
                             ) {
                                 Text("Move")
+                            }
+                            TextButton(
+                                onClick = { showDeleteConfirmation = true },
+                                enabled = moveActionEnabled(selected.size) && !moving,
+                                colors = ButtonDefaults.textButtonColors(
+                                    contentColor = androidx.compose.material3.MaterialTheme.colorScheme.error,
+                                ),
+                            ) {
+                                Text("Delete")
                             }
                         } else {
                             if (reloading) {
@@ -505,6 +562,28 @@ fun ImagePreviewScreen(
             text = { Text("Add another folder first.") },
             confirmButton = {
                 Button(onClick = { showEmptyDestDialog = false }) { Text("OK") }
+            },
+        )
+    }
+
+    if (showDeleteConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirmation = false },
+            title = { Text(confirmDeleteTitle(selected.size)) },
+            text = { Text("This permanently deletes ${selected.size} ${if (selected.size == 1) "image" else "images"} from this folder.") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showDeleteConfirmation = false
+                        scope.launch { runDelete(selected.toList()) }
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = androidx.compose.material3.MaterialTheme.colorScheme.error,
+                    ),
+                ) { Text("Delete") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteConfirmation = false }) { Text("Cancel") }
             },
         )
     }
