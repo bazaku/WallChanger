@@ -3,6 +3,7 @@ package com.bazaku.wallchanger.ui
 import com.bazaku.wallchanger.data.WatchedFolder
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import java.util.Locale
 
 class FolderListScreenTest {
     @Test
@@ -40,6 +41,14 @@ class FolderListScreenTest {
         assertEquals(true, isTopLevelFolderRoute("list"))
         assertEquals(false, isTopLevelFolderRoute("preview"))
         assertEquals(false, isTopLevelFolderRoute(null))
+    }
+
+    @Test
+    fun folderListSummary_formatsFolderAndImageCounts() {
+        assertEquals(
+            "10 folders, 1,234 images",
+            folderListSummary(10, 1234, Locale.US),
+        )
     }
 
     private fun folder(uri: String, displayName: String) =

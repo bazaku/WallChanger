@@ -8,10 +8,8 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.Spacer
@@ -49,7 +47,6 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
 import androidx.documentfile.provider.DocumentFile
 import androidx.compose.animation.AnimatedContentTransitionScope
-import androidx.compose.ui.Alignment
 import com.bazaku.wallchanger.data.AppDatabase
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -68,6 +65,7 @@ import com.bazaku.wallchanger.wallpaper.isWallChangerLiveWallpaperActive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Locale
 
 internal fun visibleFolders(
     folders: List<WatchedFolder>,
@@ -78,6 +76,12 @@ internal fun visibleFolders(
     .sortedWith(compareBy<WatchedFolder> { it.uri in emptyFolders }.thenBy { it.displayName })
 
 internal fun isTopLevelFolderRoute(route: String?): Boolean = route == "list"
+
+internal fun folderListSummary(
+    folderCount: Int,
+    imageCount: Int,
+    locale: Locale = Locale.getDefault(),
+): String = "${formatImageCount(folderCount, locale)} folders, ${formatImageCount(imageCount, locale)} images"
 
 private fun existingWallpaperFolderUri(context: android.content.Context, store: LastWallpaperStore): String? {
     if (existingWallpaperUri(context, store) == null) return null
@@ -308,15 +312,12 @@ private fun FolderListContent(
         topBar = {
             TopAppBar(
                 title = {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
+                    Column {
                         Text("Wall Changer")
-                        totalImageCount?.let { count ->
+                        totalImageCount?.let { imageCount ->
                             Text(
-                                text = "($count)",
-                                style = MaterialTheme.typography.bodyMedium,
+                                text = folderListSummary(folders.size, imageCount),
+                                style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
