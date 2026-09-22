@@ -1,15 +1,1 @@
-## Project status
-
-Wallpaper-changer app, package `com.bazaku.wallchanger`. Watches user-picked folders (SAF), caches image lists in Room (12h TTL, stale-while-revalidate), and sets wallpaper (static or live) from a random pick on a schedule.
-
-## Architecture
-
-- Single-module app (`:app`); no other Gradle modules.
-- UI is 100% Jetpack Compose — no XML layouts, no Fragments/Views. `MainActivity` is the sole `ComponentActivity` and hosts all composables via `setContent`.
-- `data/` — Room persistence: `AppDatabase`, `WatchedFolder`/`FolderDao` (watched folders + schedule), `FolderImageCache`/`FolderImageCacheDao` (cached per-folder image URI lists with TTL), `FolderRepository` (combines DAO + `UriPermissionManager` for SAF grants), `UriPermissionManager`/`AndroidUriPermissionManager`.
-- `wallpaper/` — `ImageSource`/`DocumentFileImageSource` (lists images under a SAF tree, stream/cache-aware), `RandomPick` (streaming random selection, no full-list materialization), `WallpaperUpdater` (picks an image and applies it), `BitmapCropUtil` (crop/scale to screen), `LastWallpaperStore` (remembers last-applied wallpaper), `LiveWallpaperStatus` (`isWallChangerLiveWallpaperActive`).
-- `service/WallChangerWallpaperService.kt` — `WallpaperService` implementation for the live-wallpaper mode, declared in the manifest with `BIND_WALLPAPER` permission.
-- `ui/` — `FolderListScreen` (top-level screen) composed of `FolderRow` (per-folder item) and `ScheduleDialog` (schedule picker); `FolderListViewModel` wires `FolderRepository` + `WallpaperUpdater` + `LastWallpaperStore` to the screen. No Navigation Compose — `FolderListScreen` holds a local `FolderListRoute` sealed-class state (List/Preview/Fullscreen) with `BackHandler` for in-app back nav. Tapping a `FolderRow` opens `ImagePreviewScreen` (thumbnail grid via `getCachedImages`); tapping a thumbnail opens `FullscreenImageScreen` (`HorizontalPager`, tap-to-dismiss).
-- `ui/theme/` holds the Compose Material3 theme (`Color.kt`, `Theme.kt`, `Type.kt`) wired through `WallChangerTheme`.
-- Dependency versions are centralized in `gradle/libs.versions.toml` (version catalog) and referenced from `app/build.gradle.kts` via `libs.*` aliases — add/bump dependencies there, not as inline coordinates.
-- `minSdk 26`, `targetSdk`/`compileSdk 37`, Kotlin 2.2.10, AGP 9.3.2.
+AGENTS.md
