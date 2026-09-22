@@ -8,8 +8,10 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.Spacer
@@ -22,6 +24,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -46,6 +49,7 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
 import androidx.documentfile.provider.DocumentFile
 import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.ui.Alignment
 import com.bazaku.wallchanger.data.AppDatabase
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -256,7 +260,7 @@ private fun FolderListContent(
         pendingRemoval = pendingRemoval.intersect(folderUris)
     }
 
-    val emptyFolders by produceState<Set<String>?>(initialValue = null, folders) {
+    val imageCounts by produceState<Map<String, Int>?>(initialValue = null, folders) {
         val imageSource = DocumentFileImageSource(
             context,
             AppDatabase.getInstance(context).folderImageCacheDao(),
@@ -266,8 +270,10 @@ private fun FolderListContent(
                 folder.uri to imageSource.getCachedImages(Uri.parse(folder.uri)).size
             }
         }
-        value = imageCounts.filterValues { it == 0 }.keys
+        value = imageCounts
     }
+    val emptyFolders = imageCounts?.filterValues { it == 0 }?.keys.orEmpty()
+    val totalImageCount = imageCounts?.values?.sum()
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -301,7 +307,21 @@ private fun FolderListContent(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
-                title = { Text("Wall Changer") },
+                title = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text("Wall Changer")
+                        totalImageCount?.let { count ->
+                            Text(
+                                text = "($count)",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                },
                 colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
                     containerColor = Color.Transparent,
                 ),
