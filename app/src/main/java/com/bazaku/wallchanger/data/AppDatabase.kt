@@ -7,10 +7,17 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
+/**
+ * Schema version 1 was the first released on-device database format.
+ *
+ * Every version from 1 through the current version 6 has an explicit upgrade
+ * migration. Unsupported upgrades are allowed to fail rather than deleting
+ * user folders, image caches, or saved wallpaper positions.
+ */
 @Database(
     entities = [WatchedFolder::class, FolderImageCache::class, WallpaperPosition::class],
     version = 6,
-    exportSchema = false,
+    exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun folderDao(): FolderDao
@@ -20,6 +27,20 @@ abstract class AppDatabase : RoomDatabase() {
     companion object {
         @Volatile
         private var instance: AppDatabase? = null
+
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE `watched_folders` ADD COLUMN `activeDaysMask` INTEGER NOT NULL DEFAULT 127",
+                )
+                db.execSQL(
+                    "ALTER TABLE `watched_folders` ADD COLUMN `startMinuteOfDay` INTEGER NOT NULL DEFAULT 0",
+                )
+                db.execSQL(
+                    "ALTER TABLE `watched_folders` ADD COLUMN `endMinuteOfDay` INTEGER NOT NULL DEFAULT 1440",
+                )
+            }
+        }
 
         private val MIGRATION_2_3 = object : Migration(2, 3) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -62,14 +83,21 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        internal val ALL_MIGRATIONS = arrayOf(
+            MIGRATION_1_2,
+            MIGRATION_2_3,
+            MIGRATION_3_4,
+            MIGRATION_4_5,
+            MIGRATION_5_6,
+        )
+
         fun getInstance(context: Context): AppDatabase =
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
                     context.applicationContext,
                     AppDatabase::class.java,
                     "wallchanger.db",
-                ).addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
-                    .fallbackToDestructiveMigration()
+                ).addMigrations(*ALL_MIGRATIONS)
                     .build().also { instance = it }
             }
     }
