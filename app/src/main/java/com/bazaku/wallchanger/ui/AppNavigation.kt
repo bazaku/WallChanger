@@ -24,8 +24,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import com.bazaku.wallchanger.wallpaper.LastWallpaperStore
+import com.bazaku.wallchanger.wallpaper.DocumentsGateway
+import com.bazaku.wallchanger.wallpaper.ImageSource
 import com.bazaku.wallchanger.wallpaper.WallpaperSettingsStore
 import com.bazaku.wallchanger.data.WallpaperPositionStore
 
@@ -43,10 +44,11 @@ fun AppNavigation(
     viewModel: FolderListViewModel,
     lastWallpaperStore: LastWallpaperStore,
     wallpaperPositionStore: WallpaperPositionStore,
+    imageSource: ImageSource,
+    documentsGateway: DocumentsGateway,
+    wallpaperSettings: WallpaperSettingsStore,
     modifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
-    val wallpaperSettings = remember(context) { WallpaperSettingsStore(context) }
     var wallpaperDimOpacity by remember(wallpaperSettings) {
         mutableStateOf(wallpaperSettings.wallpaperDimOpacity)
     }
@@ -113,6 +115,8 @@ fun AppNavigation(
                         viewModel = viewModel,
                         lastWallpaperStore = lastWallpaperStore,
                         wallpaperPositionStore = wallpaperPositionStore,
+                        imageSource = imageSource,
+                        documentsGateway = documentsGateway,
                         modifier = Modifier.fillMaxSize(),
                         onTopLevelRouteChanged = { folderListIsTopLevel = it },
                     )
@@ -135,6 +139,7 @@ fun AppNavigation(
                         )
                     } else {
                         SettingsScreen(
+                            settings = wallpaperSettings,
                             onOpenDebug = { wallpaperDebugIsOpen = true },
                             modifier = Modifier.fillMaxSize(),
                         )

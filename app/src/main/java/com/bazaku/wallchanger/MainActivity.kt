@@ -6,14 +6,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
-import com.bazaku.wallchanger.data.AndroidUriPermissionManager
-import com.bazaku.wallchanger.data.AppDatabase
-import com.bazaku.wallchanger.data.FolderRepository
-import com.bazaku.wallchanger.data.WallpaperPositionStore
 import com.bazaku.wallchanger.ui.AppNavigation
 import com.bazaku.wallchanger.ui.FolderListViewModel
 import com.bazaku.wallchanger.ui.theme.WallChangerTheme
-import com.bazaku.wallchanger.wallpaper.LastWallpaperStore
 import com.bazaku.wallchanger.wallpaper.isWallChangerLiveWallpaperActive
 
 class MainActivity : ComponentActivity() {
@@ -21,19 +16,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        val lastWallpaperStore = LastWallpaperStore(this)
-        val wallpaperPositionStore = WallpaperPositionStore(
-            AppDatabase.getInstance(this).wallpaperPositionDao(),
-        )
-        val repository = FolderRepository(
-            AppDatabase.getInstance(this).folderDao(),
-            AndroidUriPermissionManager(this),
-            AppDatabase.getInstance(this).folderImageCacheDao(),
-            wallpaperPositionStore,
-        )
+        val appContainer = wallChangerAppContainer()
         val viewModel = FolderListViewModel(
-            repository = repository,
-            lastWallpaperStore = lastWallpaperStore,
+            repository = appContainer.folderRepository,
+            lastWallpaperStore = appContainer.lastWallpaperStore,
             isLiveWallpaperActive = { isWallChangerLiveWallpaperActive(this) },
         )
 
@@ -41,8 +27,11 @@ class MainActivity : ComponentActivity() {
             WallChangerTheme {
                 AppNavigation(
                     viewModel = viewModel,
-                    lastWallpaperStore = lastWallpaperStore,
-                    wallpaperPositionStore = wallpaperPositionStore,
+                    lastWallpaperStore = appContainer.lastWallpaperStore,
+                    wallpaperPositionStore = appContainer.wallpaperPositionStore,
+                    imageSource = appContainer.imageSource,
+                    documentsGateway = appContainer.documentsGateway,
+                    wallpaperSettings = appContainer.wallpaperSettingsStore,
                     modifier = Modifier.fillMaxSize(),
                 )
             }

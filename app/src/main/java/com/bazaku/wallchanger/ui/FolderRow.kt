@@ -32,17 +32,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
-import com.bazaku.wallchanger.data.AppDatabase
 import com.bazaku.wallchanger.data.WatchedFolder
 import com.bazaku.wallchanger.data.activeDays
-import com.bazaku.wallchanger.wallpaper.DocumentFileImageSource
 import com.bazaku.wallchanger.wallpaper.ImageEntry
+import com.bazaku.wallchanger.wallpaper.ImageSource
 import java.text.NumberFormat
 import java.time.DayOfWeek
 import java.util.Locale
@@ -52,16 +50,15 @@ import kotlinx.coroutines.withContext
 @Composable
 fun FolderRow(
     folder: WatchedFolder,
+    imageSource: ImageSource,
     isCurrent: Boolean,
     onToggle: (Boolean) -> Unit,
     onRemove: () -> Unit,
     onClick: () -> Unit,
 ) {
-    val context = LocalContext.current
-    val cachedImages by produceState(initialValue = emptyList<ImageEntry>(), folder.uri) {
+    val cachedImages by produceState(initialValue = emptyList<ImageEntry>(), folder.uri, imageSource) {
         value = withContext(Dispatchers.IO) {
-            DocumentFileImageSource(context, AppDatabase.getInstance(context).folderImageCacheDao())
-                .getCachedImageEntries(Uri.parse(folder.uri))
+            imageSource.getCachedImageEntries(Uri.parse(folder.uri))
         }
     }
     val previewImageUri = newestImageEntry(cachedImages)?.uri

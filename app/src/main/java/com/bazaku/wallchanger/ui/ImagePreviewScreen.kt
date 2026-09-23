@@ -64,17 +64,16 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import coil.compose.AsyncImage
-import com.bazaku.wallchanger.data.AppDatabase
 import com.bazaku.wallchanger.data.WatchedFolder
 import com.bazaku.wallchanger.data.WallpaperPosition
 import com.bazaku.wallchanger.data.WallpaperPositionStore
 import com.bazaku.wallchanger.data.moveDestinations
 import com.bazaku.wallchanger.data.moveResultMessage
 import com.bazaku.wallchanger.data.regrantActionLabel
-import com.bazaku.wallchanger.wallpaper.AndroidDocumentsGateway
-import com.bazaku.wallchanger.wallpaper.DocumentFileImageSource
+import com.bazaku.wallchanger.wallpaper.DocumentsGateway
 import com.bazaku.wallchanger.wallpaper.ImageMover
 import com.bazaku.wallchanger.wallpaper.ImageEntry
+import com.bazaku.wallchanger.wallpaper.ImageSource
 import com.bazaku.wallchanger.wallpaper.LastWallpaperStore
 import com.bazaku.wallchanger.wallpaper.MoveFailReason
 import java.time.DayOfWeek
@@ -152,6 +151,8 @@ fun ImagePreviewScreen(
     folders: List<WatchedFolder>,
     lastWallpaperStore: LastWallpaperStore,
     wallpaperPositionStore: WallpaperPositionStore,
+    imageSource: ImageSource,
+    documents: DocumentsGateway,
     selected: Set<Uri>,
     selecting: Boolean,
     pendingDest: WatchedFolder?,
@@ -173,22 +174,14 @@ fun ImagePreviewScreen(
         screenWidthDp = configuration.screenWidthDp,
         screenHeightDp = configuration.screenHeightDp,
     )
-    val imageSource = remember(context, wallpaperPositionStore) {
-        DocumentFileImageSource(
-            context,
-            AppDatabase.getInstance(context).folderImageCacheDao(),
-            wallpaperPositionStore,
-        )
-    }
-    val imageMover = remember(context, lastWallpaperStore, wallpaperPositionStore) {
+    val imageMover = remember(imageSource, documents, lastWallpaperStore, wallpaperPositionStore) {
         ImageMover(
-            AndroidDocumentsGateway(context),
+            documents,
             imageSource,
             lastWallpaperStore,
             wallpaperPositionStore,
         )
     }
-    val documents = remember(context) { AndroidDocumentsGateway(context) }
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     var imageEntries by remember(folder.uri) { mutableStateOf<List<ImageEntry>>(emptyList()) }

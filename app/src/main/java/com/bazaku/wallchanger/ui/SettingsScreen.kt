@@ -32,22 +32,23 @@ import kotlin.math.roundToInt
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
+    settings: WallpaperSettingsStore? = null,
     modifier: Modifier = Modifier,
     onOpenDebug: () -> Unit = {},
 ) {
     val context = LocalContext.current
-    val settings = remember(context) { WallpaperSettingsStore(context) }
-    var changeOnUnlockEnabled by remember(settings) {
-        mutableStateOf(settings.changeOnUnlockEnabled)
+    val resolvedSettings = settings ?: remember(context) { WallpaperSettingsStore(context) }
+    var changeOnUnlockEnabled by remember(resolvedSettings) {
+        mutableStateOf(resolvedSettings.changeOnUnlockEnabled)
     }
-    var wallpaperChangeInterval by remember(settings) {
-        mutableStateOf(settings.wallpaperChangeInterval)
+    var wallpaperChangeInterval by remember(resolvedSettings) {
+        mutableStateOf(resolvedSettings.wallpaperChangeInterval)
     }
-    var wallpaperDimOpacity by remember(settings) {
-        mutableStateOf(settings.wallpaperDimOpacity)
+    var wallpaperDimOpacity by remember(resolvedSettings) {
+        mutableStateOf(resolvedSettings.wallpaperDimOpacity)
     }
-    var dimOnlyOnLightWallpaper by remember(settings) {
-        mutableStateOf(settings.dimOnlyOnLightWallpaper)
+    var dimOnlyOnLightWallpaper by remember(resolvedSettings) {
+        mutableStateOf(resolvedSettings.dimOnlyOnLightWallpaper)
     }
 
     Scaffold(
@@ -76,21 +77,21 @@ fun SettingsScreen(
                 checked = changeOnUnlockEnabled,
                 onCheckedChange = { enabled ->
                     changeOnUnlockEnabled = enabled
-                    settings.changeOnUnlockEnabled = enabled
+                    resolvedSettings.changeOnUnlockEnabled = enabled
                 },
             )
             WallpaperIntervalSetting(
                 selectedInterval = wallpaperChangeInterval,
                 onIntervalSelected = { interval ->
                     wallpaperChangeInterval = interval
-                    settings.wallpaperChangeInterval = interval
+                    resolvedSettings.wallpaperChangeInterval = interval
                 },
             )
             WallpaperDimSetting(
                 opacity = wallpaperDimOpacity,
                 onOpacityChanged = { opacity ->
                     wallpaperDimOpacity = opacity
-                    settings.wallpaperDimOpacity = opacity
+                    resolvedSettings.wallpaperDimOpacity = opacity
                 },
             )
             WallpaperSettingRow(
@@ -98,7 +99,7 @@ fun SettingsScreen(
                 checked = dimOnlyOnLightWallpaper,
                 onCheckedChange = { enabled ->
                     dimOnlyOnLightWallpaper = enabled
-                    settings.dimOnlyOnLightWallpaper = enabled
+                    resolvedSettings.dimOnlyOnLightWallpaper = enabled
                 },
             )
             WallpaperDebugSettingRow(onClick = onOpenDebug)

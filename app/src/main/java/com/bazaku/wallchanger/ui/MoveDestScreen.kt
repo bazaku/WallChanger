@@ -33,14 +33,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
-import com.bazaku.wallchanger.data.AppDatabase
 import com.bazaku.wallchanger.data.WatchedFolder
 import com.bazaku.wallchanger.data.WallpaperPositionStore
-import com.bazaku.wallchanger.wallpaper.DocumentFileImageSource
+import com.bazaku.wallchanger.wallpaper.ImageSource
 import com.bazaku.wallchanger.wallpaper.LastWallpaperStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -52,6 +50,7 @@ fun MoveDestScreen(
     selectedCount: Int,
     lastWallpaperStore: LastWallpaperStore,
     wallpaperPositionStore: WallpaperPositionStore,
+    imageSource: ImageSource,
     onBack: () -> Unit,
     onDestSelected: (WatchedFolder) -> Unit,
     modifier: Modifier = Modifier,
@@ -86,6 +85,7 @@ fun MoveDestScreen(
                 items(dests, key = { it.uri }) { dest ->
                     MoveDestFolderCell(
                         folder = dest,
+                        imageSource = imageSource,
                         onClick = { pendingConfirm = dest },
                     )
                 }
@@ -116,13 +116,12 @@ fun MoveDestScreen(
 @Composable
 private fun MoveDestFolderCell(
     folder: WatchedFolder,
+    imageSource: ImageSource,
     onClick: () -> Unit,
 ) {
-    val context = LocalContext.current
-    val cachedImages by produceState(initialValue = emptyList<Uri>(), folder.uri) {
+    val cachedImages by produceState(initialValue = emptyList<Uri>(), folder.uri, imageSource) {
         value = withContext(Dispatchers.IO) {
-            DocumentFileImageSource(context, AppDatabase.getInstance(context).folderImageCacheDao())
-                .getCachedImages(Uri.parse(folder.uri))
+            imageSource.getCachedImages(Uri.parse(folder.uri))
         }
     }
     val previewImageUri = cachedImages.lastOrNull()

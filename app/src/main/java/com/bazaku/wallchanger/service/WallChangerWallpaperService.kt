@@ -21,17 +21,10 @@ import android.os.SystemClock
 import android.service.wallpaper.WallpaperService
 import android.view.SurfaceHolder
 import androidx.core.content.ContextCompat
-import com.bazaku.wallchanger.data.AndroidUriPermissionManager
-import com.bazaku.wallchanger.data.AppDatabase
-import com.bazaku.wallchanger.data.FolderRepository
-import com.bazaku.wallchanger.data.WallpaperPositionStore
+import com.bazaku.wallchanger.wallChangerAppContainer
 import com.bazaku.wallchanger.wallpaper.BitmapCropUtil
-import com.bazaku.wallchanger.wallpaper.DocumentFileImageSource
 import com.bazaku.wallchanger.wallpaper.HourlyRotationScheduler
-import com.bazaku.wallchanger.wallpaper.LastWallpaperStore
-import com.bazaku.wallchanger.wallpaper.WallpaperUpdater
 import com.bazaku.wallchanger.wallpaper.WallpaperChangeInterval
-import com.bazaku.wallchanger.wallpaper.WallpaperSettingsStore
 import com.bazaku.wallchanger.wallpaper.calculateSampledBitmapLuminance
 import com.bazaku.wallchanger.wallpaper.shouldApplyWallpaperDim
 import kotlinx.coroutines.CoroutineScope
@@ -53,23 +46,11 @@ class WallChangerWallpaperService : WallpaperService() {
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
         private val mainHandler = Handler(Looper.getMainLooper())
 
-        private val lastWallpaperStore = LastWallpaperStore(this@WallChangerWallpaperService)
-        private val database = AppDatabase.getInstance(this@WallChangerWallpaperService)
-        private val wallpaperPositionStore = WallpaperPositionStore(database.wallpaperPositionDao())
-        private val wallpaperSettings = WallpaperSettingsStore(this@WallChangerWallpaperService)
-        private val wallpaperUpdater = WallpaperUpdater(
-            folderProvider = FolderRepository(
-                database.folderDao(),
-                AndroidUriPermissionManager(this@WallChangerWallpaperService),
-                database.folderImageCacheDao(),
-                wallpaperPositionStore,
-            ),
-            imageSource = DocumentFileImageSource(
-                this@WallChangerWallpaperService,
-                database.folderImageCacheDao(),
-                wallpaperPositionStore,
-            ),
-        )
+        private val appContainer = applicationContext.wallChangerAppContainer()
+        private val lastWallpaperStore = appContainer.lastWallpaperStore
+        private val wallpaperPositionStore = appContainer.wallpaperPositionStore
+        private val wallpaperSettings = appContainer.wallpaperSettingsStore
+        private val wallpaperUpdater = appContainer.wallpaperUpdater
 
         private var currentBitmap: Bitmap? = null
         private var currentColors: WallpaperColors? = null

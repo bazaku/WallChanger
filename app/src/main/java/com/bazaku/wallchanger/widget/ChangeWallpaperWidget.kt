@@ -17,7 +17,7 @@ import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.size
 import com.bazaku.wallchanger.R
-import com.bazaku.wallchanger.wallpaper.LastWallpaperStore
+import com.bazaku.wallchanger.wallChangerAppContainer
 import com.bazaku.wallchanger.wallpaper.WallpaperChangeAction
 import com.bazaku.wallchanger.wallpaper.isWallChangerLiveWallpaperActive
 
@@ -62,7 +62,7 @@ class ChangeWallpaperWidgetAction : ActionCallback {
         parameters: ActionParameters,
     ) {
         WallpaperChangeAction(
-            lastWallpaperStore = LastWallpaperStore(context),
+            lastWallpaperStore = context.wallChangerAppContainer().lastWallpaperStore,
             isLiveWallpaperActive = { isWallChangerLiveWallpaperActive(context) },
         ).change()
     }

@@ -47,7 +47,6 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
 import androidx.documentfile.provider.DocumentFile
 import androidx.compose.animation.AnimatedContentTransitionScope
-import com.bazaku.wallchanger.data.AppDatabase
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.navigation.compose.NavHost
@@ -60,7 +59,8 @@ import com.bazaku.wallchanger.data.moveDestinations
 import com.bazaku.wallchanger.data.regrantPrompt
 import com.bazaku.wallchanger.service.WallChangerWallpaperService
 import com.bazaku.wallchanger.wallpaper.LastWallpaperStore
-import com.bazaku.wallchanger.wallpaper.DocumentFileImageSource
+import com.bazaku.wallchanger.wallpaper.DocumentsGateway
+import com.bazaku.wallchanger.wallpaper.ImageSource
 import com.bazaku.wallchanger.wallpaper.WallpaperChangeResult
 import com.bazaku.wallchanger.wallpaper.wallpaperChangeMessage
 import com.bazaku.wallchanger.wallpaper.isWallChangerLiveWallpaperActive
@@ -98,6 +98,8 @@ fun FolderListScreen(
     viewModel: FolderListViewModel,
     lastWallpaperStore: LastWallpaperStore,
     wallpaperPositionStore: WallpaperPositionStore,
+    imageSource: ImageSource,
+    documentsGateway: DocumentsGateway,
     modifier: Modifier = Modifier,
     onTopLevelRouteChanged: (Boolean) -> Unit = {},
 ) {
@@ -155,6 +157,7 @@ fun FolderListScreen(
             FolderListContent(
                 viewModel = viewModel,
                 lastWallpaperStore = lastWallpaperStore,
+                imageSource = imageSource,
                 folders = folders,
                 onFolderClick = { folder ->
                     pendingPreviewFolder = folder
@@ -175,6 +178,8 @@ fun FolderListScreen(
                     folders = folders,
                     lastWallpaperStore = lastWallpaperStore,
                     wallpaperPositionStore = wallpaperPositionStore,
+                    imageSource = imageSource,
+                    documents = documentsGateway,
                     selected = selectedImages,
                     selecting = selectingImages,
                     pendingDest = pendingMoveDest,
@@ -216,6 +221,7 @@ fun FolderListScreen(
                     selectedCount = selectedImages.size,
                     lastWallpaperStore = lastWallpaperStore,
                     wallpaperPositionStore = wallpaperPositionStore,
+                    imageSource = imageSource,
                     onBack = { navController.popBackStack() },
                     onDestSelected = { dest ->
                         pendingMoveDest = dest
@@ -247,6 +253,7 @@ fun FolderListScreen(
 private fun FolderListContent(
     viewModel: FolderListViewModel,
     lastWallpaperStore: LastWallpaperStore,
+    imageSource: ImageSource,
     folders: List<WatchedFolder>,
     onFolderClick: (WatchedFolder) -> Unit,
     modifier: Modifier = Modifier,
@@ -267,10 +274,6 @@ private fun FolderListContent(
     }
 
     val imageCounts by produceState<Map<String, Int>?>(initialValue = null, folders) {
-        val imageSource = DocumentFileImageSource(
-            context,
-            AppDatabase.getInstance(context).folderImageCacheDao(),
-        )
         val imageCounts = withContext(Dispatchers.IO) {
             folders.associate { folder ->
                 folder.uri to imageSource.getCachedImages(Uri.parse(folder.uri)).size
@@ -362,6 +365,7 @@ private fun FolderListContent(
                 items(visibleFolders(folders, pendingRemoval, emptyFolders.orEmpty()), key = { it.uri }) { folder ->
                     FolderRow(
                         folder = folder,
+                        imageSource = imageSource,
                         isCurrent = isCurrentWallpaperFolder(folder.uri, currentFolderUri),
                         onToggle = { enabled -> viewModel.setEnabled(Uri.parse(folder.uri), enabled) },
                         onRemove = {
