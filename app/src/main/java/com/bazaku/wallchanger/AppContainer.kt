@@ -13,9 +13,15 @@ import com.bazaku.wallchanger.wallpaper.ImageSource
 import com.bazaku.wallchanger.wallpaper.LastWallpaperStore
 import com.bazaku.wallchanger.wallpaper.WallpaperSettingsStore
 import com.bazaku.wallchanger.wallpaper.WallpaperUpdater
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 
 /** Application-scoped construction for the Android-backed runtime graph. */
-class AppContainer(context: Context) {
+class AppContainer(
+    context: Context,
+    private val applicationScope: CoroutineScope,
+) {
     private val applicationContext = context.applicationContext
 
     val database: AppDatabase by lazy { AppDatabase.getInstance(applicationContext) }
@@ -42,6 +48,7 @@ class AppContainer(context: Context) {
             context = applicationContext,
             cacheDao = database.folderImageCacheDao(),
             wallpaperPositionStore = wallpaperPositionStore,
+            refreshScope = applicationScope,
         )
     }
 
@@ -62,12 +69,14 @@ class AppContainer(context: Context) {
 }
 
 class WallChangerApplication : Application() {
+    private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     lateinit var container: AppContainer
         private set
 
     override fun onCreate() {
         super.onCreate()
-        container = AppContainer(this)
+        container = AppContainer(this, applicationScope)
     }
 }
 

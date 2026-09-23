@@ -6,10 +6,15 @@ import android.provider.DocumentsContract
 import com.bazaku.wallchanger.data.FolderImageCache
 import com.bazaku.wallchanger.data.FolderImageCacheDao
 import com.bazaku.wallchanger.data.WallpaperPositionStore
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ThreadLocalRandom
 
 interface ImageSource {
@@ -38,13 +43,17 @@ class DocumentFileImageSource(
     private val context: Context,
     private val cacheDao: FolderImageCacheDao,
     private val wallpaperPositionStore: WallpaperPositionStore? = null,
+    private val refreshScope: CoroutineScope,
 ) : ImageSource {
     companion object {
         private const val CACHE_TTL_MS = 12 * 60 * 60 * 1000L
         private const val URI_DELIMITER = "\n"
         private const val UNKNOWN_MODIFIED_AT = "-1"
-        private val backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     }
+
+    private val refreshes = mutableMapOf<String, Deferred<List<ImageEntry>>>()
+    private val refreshesLock = Any()
+    private val folderLocks = ConcurrentHashMap<String, Mutex>()
 
     override fun listImages(folderUri: Uri): List<Uri> {
         return listImageEntries(folderUri).map(ImageEntry::uri)
@@ -57,15 +66,23 @@ class DocumentFileImageSource(
     override suspend fun getCachedImageEntries(folderUri: Uri): List<ImageEntry> {
         val cached = cacheDao.get(folderUri.toString())
         return if (cached != null) {
-            if (System.currentTimeMillis() - cached.cachedAtMs >= CACHE_TTL_MS) {
-                backgroundScope.launch { refreshCache(folderUri) }
-            }
             val entries = decodeEntries(cached)
-            if (entries.isNotEmpty() && cached.imageModifiedAtMs.isBlank()) {
-                refreshCache(folderUri)
-            } else {
-                entries
+            val needsRefresh =
+                System.currentTimeMillis() - cached.cachedAtMs >= CACHE_TTL_MS ||
+                    (entries.isNotEmpty() && cached.imageModifiedAtMs.isBlank())
+            if (needsRefresh) {
+                val refresh = startRefresh(folderUri)
+                refreshScope.launch {
+                    try {
+                        refresh.await()
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (_: Exception) {
+                        // Keep serving the stale cache. A later read can retry the refresh.
+                    }
+                }
             }
+            entries
         } else {
             refreshCache(folderUri)
         }
@@ -93,30 +110,64 @@ class DocumentFileImageSource(
     }
 
     private suspend fun patchOrRebuild(folderUri: Uri, remove: List<Uri>, add: List<Uri>) {
-        val cached = cacheDao.get(folderUri.toString())
-        if (cached == null) {
-            rebuildCache(folderUri)
-            return
-        }
-        val next = decodeEntries(cached).toMutableList()
-        val removeSet = remove.map { it.toString() }.toSet()
-        next.removeAll { it.uri.toString() in removeSet }
-        for (uri in add) {
-            if (next.none { it.uri.toString() == uri.toString() }) {
-                next += ImageEntry(uri, modifiedAtMs = null)
+        folderLock(folderUri).withLock {
+            val cached = cacheDao.get(folderUri.toString())
+            if (cached == null) {
+                // The lock also waits for an already-running refresh. If none exists, perform
+                // the missing-cache rebuild while holding the same lock as normal refreshes.
+                refreshEntriesUnderLock(folderUri)
+                return@withLock
             }
+            val next = decodeEntries(cached).toMutableList()
+            val removeSet = remove.map { it.toString() }.toSet()
+            next.removeAll { it.uri.toString() in removeSet }
+            for (uri in add) {
+                if (next.none { it.uri.toString() == uri.toString() }) {
+                    next += ImageEntry(uri, modifiedAtMs = null)
+                }
+            }
+            cacheDao.put(
+                FolderImageCache(
+                    folderUri.toString(),
+                    encodeEntries(next),
+                    System.currentTimeMillis(),
+                    encodeModifiedAt(next),
+                ),
+            )
         }
-        cacheDao.put(
-            FolderImageCache(
-                folderUri.toString(),
-                encodeEntries(next),
-                System.currentTimeMillis(),
-                encodeModifiedAt(next),
-            ),
-        )
     }
 
     private suspend fun refreshCache(folderUri: Uri): List<ImageEntry> {
+        return startRefresh(folderUri).await()
+    }
+
+    private fun startRefresh(folderUri: Uri): Deferred<List<ImageEntry>> {
+        val key = folderUri.toString()
+        synchronized(refreshesLock) {
+            refreshes[key]?.let { return it }
+            lateinit var refresh: Deferred<List<ImageEntry>>
+            refresh = refreshScope.async(start = CoroutineStart.LAZY) {
+                try {
+                    folderLock(folderUri).withLock {
+                        refreshEntriesUnderLock(folderUri)
+                    }
+                } finally {
+                    synchronized(refreshesLock) {
+                        if (refreshes[key] === refresh) {
+                            refreshes.remove(key)
+                        }
+                    }
+                }
+            }
+            refreshes[key] = refresh
+            if (!refresh.start()) {
+                refreshes.remove(key)
+            }
+            return refresh
+        }
+    }
+
+    private suspend fun refreshEntriesUnderLock(folderUri: Uri): List<ImageEntry> {
         val images = listImageEntries(folderUri)
         cacheDao.put(
             FolderImageCache(
@@ -129,6 +180,9 @@ class DocumentFileImageSource(
         wallpaperPositionStore?.prune(folderUri, images.map(ImageEntry::uri))
         return images
     }
+
+    private fun folderLock(folderUri: Uri): Mutex =
+        folderLocks.getOrPut(folderUri.toString()) { Mutex() }
 
     private fun encodeEntries(images: List<ImageEntry>): String =
         images.joinToString(URI_DELIMITER) { it.uri.toString() }
