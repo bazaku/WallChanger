@@ -17,28 +17,33 @@ import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.size
 import com.bazaku.wallchanger.R
-import com.bazaku.wallchanger.data.AndroidUriPermissionManager
-import com.bazaku.wallchanger.data.AppDatabase
-import com.bazaku.wallchanger.data.FolderRepository
-import com.bazaku.wallchanger.data.WallpaperPositionStore
-import com.bazaku.wallchanger.wallpaper.DocumentFileImageSource
 import com.bazaku.wallchanger.wallpaper.LastWallpaperStore
 import com.bazaku.wallchanger.wallpaper.WallpaperChangeAction
-import com.bazaku.wallchanger.wallpaper.WallpaperUpdater
 import com.bazaku.wallchanger.wallpaper.isWallChangerLiveWallpaperActive
 
 class ChangeWallpaperWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val liveWallpaperActive = isWallChangerLiveWallpaperActive(context)
         provideContent {
             Box(
                 modifier = GlanceModifier
                     .size(48.dp)
-                    .clickable(actionRunCallback<ChangeWallpaperWidgetAction>()),
+                    .let { modifier ->
+                        if (liveWallpaperActive) {
+                            modifier.clickable(actionRunCallback<ChangeWallpaperWidgetAction>())
+                        } else {
+                            modifier
+                        }
+                    },
                 contentAlignment = Alignment.Center,
             ) {
                 Image(
                     provider = ImageProvider(R.drawable.ic_refresh),
-                    contentDescription = "Change wallpaper now",
+                    contentDescription = if (liveWallpaperActive) {
+                        "Change wallpaper now"
+                    } else {
+                        "Enable WallChanger live wallpaper to change wallpaper"
+                    },
                     modifier = GlanceModifier.size(24.dp),
                 )
             }
@@ -56,23 +61,7 @@ class ChangeWallpaperWidgetAction : ActionCallback {
         glanceId: GlanceId,
         parameters: ActionParameters,
     ) {
-        val database = AppDatabase.getInstance(context)
-        val wallpaperPositionStore = WallpaperPositionStore(database.wallpaperPositionDao())
-        val wallpaperUpdater = WallpaperUpdater(
-            folderProvider = FolderRepository(
-                database.folderDao(),
-                AndroidUriPermissionManager(context),
-                database.folderImageCacheDao(),
-                wallpaperPositionStore,
-            ),
-            imageSource = DocumentFileImageSource(
-                context,
-                database.folderImageCacheDao(),
-                wallpaperPositionStore,
-            ),
-        )
         WallpaperChangeAction(
-            wallpaperUpdater = wallpaperUpdater,
             lastWallpaperStore = LastWallpaperStore(context),
             isLiveWallpaperActive = { isWallChangerLiveWallpaperActive(context) },
         ).change()

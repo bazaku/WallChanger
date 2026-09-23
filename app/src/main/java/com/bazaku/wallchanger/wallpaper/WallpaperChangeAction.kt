@@ -2,17 +2,30 @@ package com.bazaku.wallchanger.wallpaper
 
 /** Executes the same wallpaper-change behavior from every user-facing entry point. */
 class WallpaperChangeAction(
-    private val wallpaperUpdater: WallpaperUpdater,
     private val lastWallpaperStore: LastWallpaperStore,
     private val isLiveWallpaperActive: () -> Boolean,
 ) {
-    suspend fun change(): Boolean {
-        if (isLiveWallpaperActive()) {
-            return lastWallpaperStore.requestRotateAndAwaitUpdate()
-        }
+    suspend fun change(): WallpaperChangeResult {
+        if (!isLiveWallpaperActive()) return WallpaperChangeResult.LiveWallpaperNotActive
 
-        val next = wallpaperUpdater.pickNext() ?: return false
-        lastWallpaperStore.set(next.imageUri, next.folderUri)
-        return true
+        return if (lastWallpaperStore.requestRotateAndAwaitUpdate()) {
+            WallpaperChangeResult.Rotated
+        } else {
+            WallpaperChangeResult.RotationTimedOut
+        }
     }
+}
+
+/** The result describes whether the system wallpaper actually changed. */
+enum class WallpaperChangeResult {
+    Rotated,
+    LiveWallpaperNotActive,
+    RotationTimedOut,
+}
+
+fun WallpaperChangeResult.wallpaperChangeMessage(): String = when (this) {
+    WallpaperChangeResult.LiveWallpaperNotActive ->
+        "Enable WallChanger as your live wallpaper to change wallpaper."
+    WallpaperChangeResult.RotationTimedOut -> "Wallpaper change timed out."
+    WallpaperChangeResult.Rotated -> "Wallpaper changed."
 }

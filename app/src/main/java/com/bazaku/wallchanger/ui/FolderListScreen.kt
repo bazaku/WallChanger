@@ -61,6 +61,8 @@ import com.bazaku.wallchanger.data.regrantPrompt
 import com.bazaku.wallchanger.service.WallChangerWallpaperService
 import com.bazaku.wallchanger.wallpaper.LastWallpaperStore
 import com.bazaku.wallchanger.wallpaper.DocumentFileImageSource
+import com.bazaku.wallchanger.wallpaper.WallpaperChangeResult
+import com.bazaku.wallchanger.wallpaper.wallpaperChangeMessage
 import com.bazaku.wallchanger.wallpaper.isWallChangerLiveWallpaperActive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -327,14 +329,20 @@ private fun FolderListContent(
                     containerColor = Color.Transparent,
                 ),
                 actions = {
-                    IconButton(onClick = {
-                        viewModel.applyWallpaperNow { success ->
-                            if (!success) {
-                                Toast.makeText(context, "No changed", Toast.LENGTH_SHORT).show()
+                    if (autoWallpaperEnabled) {
+                        IconButton(onClick = {
+                            viewModel.applyWallpaperNow { result ->
+                                if (result != WallpaperChangeResult.Rotated) {
+                                    Toast.makeText(
+                                        context,
+                                        result.wallpaperChangeMessage(),
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                }
                             }
+                        }) {
+                            Icon(Icons.Filled.Refresh, contentDescription = "Change wallpaper now")
                         }
-                    }) {
-                        Icon(Icons.Filled.Refresh, contentDescription = "Change wallpaper now")
                     }
                     IconButton(onClick = { pickFolderLauncher.launch(null) }) {
                         Icon(Icons.Filled.Add, contentDescription = "Add folder")

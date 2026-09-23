@@ -27,17 +27,21 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.bazaku.wallchanger.wallpaper.LastWallpaperStore
+import com.bazaku.wallchanger.wallpaper.WallpaperChangeResult
+import com.bazaku.wallchanger.wallpaper.isWallChangerLiveWallpaperActive
+import com.bazaku.wallchanger.wallpaper.wallpaperChangeMessage
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PreviewScreen(
-    onChangeWallpaper: ((Boolean) -> Unit) -> Unit,
+    onChangeWallpaper: ((WallpaperChangeResult) -> Unit) -> Unit,
     lastWallpaperStore: LastWallpaperStore,
     onEditPosition: (imageUri: Uri, folderUri: Uri) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    var liveWallpaperActive by remember { mutableStateOf(isWallChangerLiveWallpaperActive(context)) }
     var currentWallpaperUri by remember {
         mutableStateOf(existingWallpaperUri(context, lastWallpaperStore))
     }
@@ -46,6 +50,7 @@ fun PreviewScreen(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 currentWallpaperUri = existingWallpaperUri(context, lastWallpaperStore)
+                liveWallpaperActive = isWallChangerLiveWallpaperActive(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -72,14 +77,28 @@ fun PreviewScreen(
                     containerColor = Color.Transparent,
                 ),
                 actions = {
-                    IconButton(onClick = {
-                        onChangeWallpaper { success ->
-                            if (!success) {
-                                Toast.makeText(context, "No changed", Toast.LENGTH_SHORT).show()
+                    IconButton(
+                        enabled = liveWallpaperActive,
+                        onClick = {
+                            onChangeWallpaper { result ->
+                                if (result != WallpaperChangeResult.Rotated) {
+                                    Toast.makeText(
+                                        context,
+                                        result.wallpaperChangeMessage(),
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                }
                             }
-                        }
-                    }) {
-                        Icon(Icons.Filled.Refresh, contentDescription = "Change wallpaper now")
+                        },
+                    ) {
+                        Icon(
+                            Icons.Filled.Refresh,
+                            contentDescription = if (liveWallpaperActive) {
+                                "Change wallpaper now"
+                            } else {
+                                "Enable WallChanger live wallpaper to change wallpaper"
+                            },
+                        )
                     }
                     IconButton(
                         enabled = canEditPosition,

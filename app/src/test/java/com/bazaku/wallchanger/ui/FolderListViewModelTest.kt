@@ -8,7 +8,6 @@ import com.bazaku.wallchanger.data.FolderRepository
 import com.bazaku.wallchanger.data.UriPermissionManager
 import com.bazaku.wallchanger.data.WatchedFolder
 import com.bazaku.wallchanger.wallpaper.LastWallpaperStore
-import com.bazaku.wallchanger.wallpaper.WallpaperUpdater
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -89,9 +88,8 @@ class FolderListViewModelTest {
     @Test
     fun addFolder_appearsInFoldersState() = runTest {
         val repository = FolderRepository(FakeFolderDao(), NoOpPermissionManager(), NoOpCacheDao())
-        val wallpaperUpdater = mock(WallpaperUpdater::class.java)
         val lastWallpaperStore = mock(LastWallpaperStore::class.java)
-        val viewModel = FolderListViewModel(repository, wallpaperUpdater, lastWallpaperStore) { false }
+        val viewModel = FolderListViewModel(repository, lastWallpaperStore) { false }
 
         viewModel.addFolder(mockUri("content://a"), "A")
         dispatcher.scheduler.advanceUntilIdle()
@@ -103,9 +101,8 @@ class FolderListViewModelTest {
     @Test
     fun removeFolder_disappearsFromFoldersState() = runTest {
         val repository = FolderRepository(FakeFolderDao(), NoOpPermissionManager(), NoOpCacheDao())
-        val wallpaperUpdater = mock(WallpaperUpdater::class.java)
         val lastWallpaperStore = mock(LastWallpaperStore::class.java)
-        val viewModel = FolderListViewModel(repository, wallpaperUpdater, lastWallpaperStore) { false }
+        val viewModel = FolderListViewModel(repository, lastWallpaperStore) { false }
         val uri = mockUri("content://a")
         viewModel.addFolder(uri, "A")
         dispatcher.scheduler.advanceUntilIdle()
@@ -119,9 +116,8 @@ class FolderListViewModelTest {
     @Test
     fun setEnabled_updatesFolderState() = runTest {
         val repository = FolderRepository(FakeFolderDao(), NoOpPermissionManager(), NoOpCacheDao())
-        val wallpaperUpdater = mock(WallpaperUpdater::class.java)
         val lastWallpaperStore = mock(LastWallpaperStore::class.java)
-        val viewModel = FolderListViewModel(repository, wallpaperUpdater, lastWallpaperStore) { false }
+        val viewModel = FolderListViewModel(repository, lastWallpaperStore) { false }
         val uri = mockUri("content://a")
         viewModel.addFolder(uri, "A")
         dispatcher.scheduler.advanceUntilIdle()
@@ -135,9 +131,8 @@ class FolderListViewModelTest {
     @Test
     fun setWeight_updatesFolderState() = runTest {
         val repository = FolderRepository(FakeFolderDao(), NoOpPermissionManager(), NoOpCacheDao())
-        val wallpaperUpdater = mock(WallpaperUpdater::class.java)
         val lastWallpaperStore = mock(LastWallpaperStore::class.java)
-        val viewModel = FolderListViewModel(repository, wallpaperUpdater, lastWallpaperStore) { false }
+        val viewModel = FolderListViewModel(repository, lastWallpaperStore) { false }
         val uri = mockUri("content://a")
         viewModel.addFolder(uri, "A")
         dispatcher.scheduler.advanceUntilIdle()

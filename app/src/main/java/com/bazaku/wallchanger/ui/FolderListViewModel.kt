@@ -9,7 +9,7 @@ import com.bazaku.wallchanger.data.daysMaskOf
 import java.time.DayOfWeek
 import com.bazaku.wallchanger.wallpaper.LastWallpaperStore
 import com.bazaku.wallchanger.wallpaper.WallpaperChangeAction
-import com.bazaku.wallchanger.wallpaper.WallpaperUpdater
+import com.bazaku.wallchanger.wallpaper.WallpaperChangeResult
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -17,7 +17,6 @@ import kotlinx.coroutines.launch
 
 class FolderListViewModel(
     private val repository: FolderRepository,
-    private val wallpaperUpdater: WallpaperUpdater,
     private val lastWallpaperStore: LastWallpaperStore,
     private val isLiveWallpaperActive: () -> Boolean,
 ) : ViewModel() {
@@ -50,11 +49,10 @@ class FolderListViewModel(
         viewModelScope.launch { onResult(repository.replaceFolderUri(expected, picked)) }
     }
 
-    fun applyWallpaperNow(onResult: (Boolean) -> Unit) {
+    fun applyWallpaperNow(onResult: (WallpaperChangeResult) -> Unit) {
         viewModelScope.launch {
             onResult(
                 WallpaperChangeAction(
-                    wallpaperUpdater = wallpaperUpdater,
                     lastWallpaperStore = lastWallpaperStore,
                     isLiveWallpaperActive = isLiveWallpaperActive,
                 ).change(),
