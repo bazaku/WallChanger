@@ -4,6 +4,7 @@ import android.net.Uri
 import com.bazaku.wallchanger.data.FolderDao
 import com.bazaku.wallchanger.data.FolderImageCache
 import com.bazaku.wallchanger.data.FolderImageCacheDao
+import com.bazaku.wallchanger.data.FolderImage
 import com.bazaku.wallchanger.data.FolderRepository
 import com.bazaku.wallchanger.data.UriPermissionManager
 import com.bazaku.wallchanger.data.WatchedFolder
@@ -62,6 +63,12 @@ private class NoOpPermissionManager : UriPermissionManager {
 private class NoOpCacheDao : FolderImageCacheDao {
     override suspend fun get(folderUri: String) = null
     override suspend fun put(cache: FolderImageCache) = Unit
+    override suspend fun getImages(folderUri: String): List<FolderImage> = emptyList()
+    override suspend fun pickRandomImage(folderUri: String): String? = null
+    override suspend fun putImages(images: List<FolderImage>) = Unit
+    override suspend fun deleteImages(folderUri: String) = Unit
+    override suspend fun deleteImages(folderUri: String, imageUris: List<String>) = Unit
+    override suspend fun moveImagesInternal(sourceFolderUri: String, destinationFolderUri: String) = Unit
     override suspend fun delete(folderUri: String) = Unit
 }
 

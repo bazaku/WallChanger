@@ -35,6 +35,8 @@ class FolderRepository(
     suspend fun removeFolder(uri: Uri) {
         permissionManager.release(uri)
         dao.delete(uri.toString())
+        cacheDao.deleteImages(uri.toString())
+        cacheDao.delete(uri.toString())
         wallpaperPositionStore?.deleteFolder(uri)
     }
 
@@ -60,6 +62,7 @@ class FolderRepository(
         dao.insert(expected.copy(uri = picked.toString()))
         dao.delete(expected.uri)
         wallpaperPositionStore?.moveFolder(Uri.parse(expected.uri), picked)
+        cacheDao.moveImages(expected.uri, picked.toString())
         val cached = cacheDao.get(expected.uri)
         if (cached != null) {
             cacheDao.put(cached.copy(folderUri = picked.toString()))

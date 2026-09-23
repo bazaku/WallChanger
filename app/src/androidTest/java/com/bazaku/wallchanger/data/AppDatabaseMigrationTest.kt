@@ -181,6 +181,75 @@ class AppDatabaseMigrationTest {
         db.close()
     }
 
+    @Test
+    fun migrate6To7_normalizesImagesAndPreservesCacheMetadata() {
+        val databaseName = "migration-6-7"
+        createDatabase(databaseName, 6) { db ->
+            db.execSQL(
+                "INSERT INTO watched_folders " +
+                    "(uri, displayName, enabled, activeDaysMask, startMinuteOfDay, " +
+                    "endMinuteOfDay, weight) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                arrayOf<Any?>("content://folder", "Pictures", 1, 127, 0, 1440, 1),
+            )
+            db.execSQL(
+                "INSERT INTO folder_image_cache " +
+                    "(folderUri, imageUris, cachedAtMs, imageModifiedAtMs) VALUES (?, ?, ?, ?)",
+                arrayOf<Any?>(
+                    "content://folder",
+                    "content://folder/first\ncontent://folder/second",
+                    9876L,
+                    "100\n-1",
+                ),
+            )
+            db.execSQL(
+                "INSERT INTO folder_image_cache " +
+                    "(folderUri, imageUris, cachedAtMs, imageModifiedAtMs) VALUES (?, ?, ?, ?)",
+                arrayOf<Any?>("content://empty", "", 1234L, ""),
+            )
+        }
+
+        val db = helper.runMigrationsAndValidate(
+            databaseName,
+            7,
+            true,
+            AppDatabase.ALL_MIGRATIONS[5],
+        )
+
+        db.query(
+            "SELECT folderUri, cachedAtMs, imageMetadataComplete " +
+                "FROM folder_image_cache ORDER BY folderUri",
+        ).use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals("content://empty", cursor.string("folderUri"))
+            assertEquals(1234L, cursor.long("cachedAtMs"))
+            assertEquals(1, cursor.int("imageMetadataComplete"))
+            assertTrue(cursor.moveToNext())
+            assertEquals("content://folder", cursor.string("folderUri"))
+            assertEquals(9876L, cursor.long("cachedAtMs"))
+            assertEquals(1, cursor.int("imageMetadataComplete"))
+        }
+        db.query(
+            "SELECT imageUri, modifiedAtMs FROM folder_images " +
+                "WHERE folderUri = ? ORDER BY rowid",
+            arrayOf("content://folder"),
+        ).use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals("content://folder/first", cursor.string("imageUri"))
+            assertEquals(100L, cursor.long("modifiedAtMs"))
+            assertTrue(cursor.moveToNext())
+            assertEquals("content://folder/second", cursor.string("imageUri"))
+            assertTrue(cursor.isNull(cursor.getColumnIndexOrThrow("modifiedAtMs")))
+        }
+        db.query("PRAGMA table_info(folder_image_cache)").use { cursor ->
+            val names = buildList {
+                while (cursor.moveToNext()) add(cursor.string("name"))
+            }
+            assertTrue("imageUris" !in names)
+            assertTrue("imageModifiedAtMs" !in names)
+        }
+        db.close()
+    }
+
     private fun createDatabase(
         name: String,
         version: Int,

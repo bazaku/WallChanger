@@ -10,13 +10,13 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 /**
  * Schema version 1 was the first released on-device database format.
  *
- * Every version from 1 through the current version 6 has an explicit upgrade
+ * Every version from 1 through the current version 7 has an explicit upgrade
  * migration. Unsupported upgrades are allowed to fail rather than deleting
  * user folders, image caches, or saved wallpaper positions.
  */
 @Database(
-    entities = [WatchedFolder::class, FolderImageCache::class, WallpaperPosition::class],
-    version = 6,
+    entities = [WatchedFolder::class, FolderImageCache::class, FolderImage::class, WallpaperPosition::class],
+    version = 7,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -83,12 +83,75 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `folder_images` (" +
+                        "`folderUri` TEXT NOT NULL, `imageUri` TEXT NOT NULL, " +
+                        "`modifiedAtMs` INTEGER, PRIMARY KEY(`folderUri`, `imageUri`))",
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_folder_images_folderUri` " +
+                        "ON `folder_images` (`folderUri`)",
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_folder_images_imageUri` " +
+                        "ON `folder_images` (`imageUri`)",
+                )
+
+                db.query(
+                    "SELECT folderUri, imageUris, cachedAtMs, imageModifiedAtMs " +
+                        "FROM folder_image_cache",
+                ).use { cursor ->
+                    val folderIndex = cursor.getColumnIndexOrThrow("folderUri")
+                    val imagesIndex = cursor.getColumnIndexOrThrow("imageUris")
+                    val modifiedIndex = cursor.getColumnIndexOrThrow("imageModifiedAtMs")
+                    while (cursor.moveToNext()) {
+                        val folderUri = cursor.getString(folderIndex)
+                        val imageUris = cursor.getString(imagesIndex)
+                        val modifiedAt = cursor.getString(modifiedIndex)
+                        val uris = if (imageUris.isEmpty()) emptyList() else imageUris.split("\n")
+                        val modifiedValues = if (modifiedAt.isEmpty()) {
+                            emptyList()
+                        } else {
+                            modifiedAt.split("\n")
+                        }
+                        uris.forEachIndexed { index, imageUri ->
+                            val modified = modifiedValues.getOrNull(index)?.toLongOrNull()
+                                ?.takeUnless { it == -1L }
+                            db.execSQL(
+                                "INSERT OR REPLACE INTO folder_images " +
+                                    "(folderUri, imageUri, modifiedAtMs) VALUES (?, ?, ?)",
+                                arrayOf<Any?>(folderUri, imageUri, modified),
+                            )
+                        }
+                    }
+                }
+
+                db.execSQL(
+                    "CREATE TABLE `folder_image_cache_new` (" +
+                        "`folderUri` TEXT NOT NULL, `cachedAtMs` INTEGER NOT NULL, " +
+                        "`imageMetadataComplete` INTEGER NOT NULL, PRIMARY KEY(`folderUri`))",
+                )
+                db.execSQL(
+                    "INSERT INTO folder_image_cache_new " +
+                        "(folderUri, cachedAtMs, imageMetadataComplete) " +
+                        "SELECT folderUri, cachedAtMs, " +
+                        "CASE WHEN imageUris = '' OR imageModifiedAtMs <> '' THEN 1 ELSE 0 END " +
+                        "FROM folder_image_cache",
+                )
+                db.execSQL("DROP TABLE folder_image_cache")
+                db.execSQL("ALTER TABLE folder_image_cache_new RENAME TO folder_image_cache")
+            }
+        }
+
         internal val ALL_MIGRATIONS = arrayOf(
             MIGRATION_1_2,
             MIGRATION_2_3,
             MIGRATION_3_4,
             MIGRATION_4_5,
             MIGRATION_5_6,
+            MIGRATION_6_7,
         )
 
         fun getInstance(context: Context): AppDatabase =

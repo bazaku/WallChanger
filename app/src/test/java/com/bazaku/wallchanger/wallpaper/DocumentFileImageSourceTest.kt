@@ -5,6 +5,7 @@ import android.content.Context
 import android.net.Uri
 import com.bazaku.wallchanger.data.FolderImageCache
 import com.bazaku.wallchanger.data.FolderImageCacheDao
+import com.bazaku.wallchanger.data.FolderImage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -30,6 +31,7 @@ import java.util.concurrent.atomic.AtomicInteger
 
 private class FakeFolderImageCacheDao : FolderImageCacheDao {
     private val store = mutableMapOf<String, FolderImageCache>()
+    private val images = mutableMapOf<String, MutableList<FolderImage>>()
 
     override suspend fun get(folderUri: String): FolderImageCache? = store[folderUri]
 
@@ -37,9 +39,37 @@ private class FakeFolderImageCacheDao : FolderImageCacheDao {
         store[cache.folderUri] = cache
     }
 
+    override suspend fun getImages(folderUri: String): List<FolderImage> = images[folderUri].orEmpty()
+
+    override suspend fun pickRandomImage(folderUri: String): String? = images[folderUri].orEmpty().randomOrNull()?.imageUri
+
+    override suspend fun putImages(images: List<FolderImage>) {
+        for (image in images) {
+            val folderImages = this.images.getOrPut(image.folderUri) { mutableListOf() }
+            folderImages.removeAll { it.imageUri == image.imageUri }
+            folderImages += image
+        }
+    }
+
+    override suspend fun deleteImages(folderUri: String) {
+        images.remove(folderUri)
+    }
+
+    override suspend fun deleteImages(folderUri: String, imageUris: List<String>) {
+        images[folderUri]?.removeAll { it.imageUri in imageUris }
+    }
+
+    override suspend fun moveImagesInternal(sourceFolderUri: String, destinationFolderUri: String) {
+        val moved = images.remove(sourceFolderUri).orEmpty().map {
+            it.copy(folderUri = destinationFolderUri)
+        }
+        images[destinationFolderUri] = moved.toMutableList()
+    }
+
     override suspend fun delete(folderUri: String) {
         store.remove(folderUri)
     }
+
 }
 
 @RunWith(RobolectricTestRunner::class)
@@ -58,10 +88,10 @@ class DocumentFileImageSourceTest {
         dao.put(
             FolderImageCache(
                 folderUri = folderUri.toString(),
-                imageUris = "content://old-image",
                 cachedAtMs = System.currentTimeMillis(),
             ),
         )
+        dao.putImages(listOf(FolderImage(folderUri.toString(), "content://old-image", null)))
         val source = DocumentFileImageSource(
             RuntimeEnvironment.getApplication(), dao, refreshScope = refreshScope,
         )
@@ -69,7 +99,7 @@ class DocumentFileImageSourceTest {
         val rebuilt = source.rebuildCache(folderUri)
 
         assertEquals(emptyList<Uri>(), rebuilt)
-        assertEquals("", dao.get(folderUri.toString())!!.imageUris)
+        assertTrue(dao.getImages(folderUri.toString()).isEmpty())
         assertNotEquals("content://old-image", source.getCachedImages(folderUri).joinToString("\n") { it.toString() })
     }
 
@@ -85,17 +115,22 @@ class DocumentFileImageSourceTest {
         dao.put(
             FolderImageCache(
                 sourceFolder.toString(),
-                listOf(keep, gone).joinToString("\n") { it.toString() },
                 cachedAtMs = 1L,
+            ),
+        )
+        dao.putImages(
+            listOf(
+                FolderImage(sourceFolder.toString(), keep.toString(), null),
+                FolderImage(sourceFolder.toString(), gone.toString(), null),
             ),
         )
         dao.put(
             FolderImageCache(
                 destFolder.toString(),
-                destKeep.toString(),
                 cachedAtMs = 1L,
             ),
         )
+        dao.putImages(listOf(FolderImage(destFolder.toString(), destKeep.toString(), null)))
         val source = DocumentFileImageSource(
             RuntimeEnvironment.getApplication(), dao, refreshScope = refreshScope,
         )
@@ -127,8 +162,9 @@ class DocumentFileImageSourceTest {
         )
         val dao = FakeFolderImageCacheDao()
         dao.put(
-            FolderImageCache(sourceFolder.toString(), "content://tree/src/a", 1L),
+            FolderImageCache(sourceFolder.toString(), 1L),
         )
+        dao.putImages(listOf(FolderImage(sourceFolder.toString(), "content://tree/src/a", null)))
         val source = DocumentFileImageSource(
             RuntimeEnvironment.getApplication(), dao, refreshScope = refreshScope,
         )
@@ -140,7 +176,7 @@ class DocumentFileImageSourceTest {
             addedToDest = listOf(Uri.parse("content://tree/dest/new")),
         )
 
-        assertEquals("", dao.get(destFolder.toString())!!.imageUris)
+        assertTrue(dao.getImages(destFolder.toString()).isEmpty())
     }
 
     @Test
@@ -152,9 +188,13 @@ class DocumentFileImageSourceTest {
         dao.put(
             FolderImageCache(
                 folderUri = folderUri.toString(),
-                imageUris = listOf(first, second).joinToString("\n") { it.toString() },
                 cachedAtMs = System.currentTimeMillis(),
-                imageModifiedAtMs = "100\n200",
+            ),
+        )
+        dao.putImages(
+            listOf(
+                FolderImage(folderUri.toString(), first.toString(), 100L),
+                FolderImage(folderUri.toString(), second.toString(), 200L),
             ),
         )
         val source = DocumentFileImageSource(
@@ -177,10 +217,10 @@ class DocumentFileImageSourceTest {
         dao.put(
             FolderImageCache(
                 folderUri = folderUri.toString(),
-                imageUris = oldImage.toString(),
                 cachedAtMs = 1L,
             ),
         )
+        dao.putImages(listOf(FolderImage(folderUri.toString(), oldImage.toString(), null)))
         val scanStarted = CountDownLatch(1)
         val releaseScan = CountDownLatch(1)
         val scanFinished = CountDownLatch(1)

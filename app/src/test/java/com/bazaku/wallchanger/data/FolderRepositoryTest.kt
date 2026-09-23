@@ -74,6 +74,13 @@ private class FakeFolderImageCacheDao : FolderImageCacheDao {
         store[cache.folderUri] = cache
     }
 
+    override suspend fun getImages(folderUri: String): List<FolderImage> = emptyList()
+    override suspend fun pickRandomImage(folderUri: String): String? = null
+    override suspend fun putImages(images: List<FolderImage>) = Unit
+    override suspend fun deleteImages(folderUri: String) = Unit
+    override suspend fun deleteImages(folderUri: String, imageUris: List<String>) = Unit
+    override suspend fun moveImagesInternal(sourceFolderUri: String, destinationFolderUri: String) = Unit
+
     override suspend fun delete(folderUri: String) {
         store.remove(folderUri)
     }

@@ -6,7 +6,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 
 @Dao
-interface FolderImageCacheDao {
+interface FolderImageCacheDao : FolderImageDao {
     @Query("SELECT * FROM folder_image_cache WHERE folderUri = :folderUri")
     suspend fun get(folderUri: String): FolderImageCache?
 
