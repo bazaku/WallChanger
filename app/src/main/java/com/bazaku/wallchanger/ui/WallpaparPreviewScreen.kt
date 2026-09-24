@@ -34,7 +34,7 @@ import com.bazaku.wallchanger.wallpaper.wallpaperChangeMessage
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PreviewScreen(
+fun WallpaparPreviewScreen(
     onChangeWallpaper: ((WallpaperChangeResult) -> Unit) -> Unit,
     lastWallpaperStore: LastWallpaperStore,
     onEditPosition: (imageUri: Uri, folderUri: Uri) -> Unit,

@@ -8,7 +8,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
-class ImagePreviewScreenTest {
+class ImageListScreenTest {
     @Test
     fun phoneAspectRatioUsesCurrentDisplayDimensions() {
         assertEquals(0.45f, phoneAspectRatio(screenWidthDp = 360, screenHeightDp = 800), 0.001f)

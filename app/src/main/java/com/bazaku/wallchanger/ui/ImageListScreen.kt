@@ -146,7 +146,7 @@ internal fun deleteResultMessage(deleted: Int, failed: Int): String = when {
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-fun ImagePreviewScreen(
+fun ImageListScreen(
     folder: WatchedFolder,
     folders: List<WatchedFolder>,
     lastWallpaperStore: LastWallpaperStore,

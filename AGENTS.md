@@ -102,12 +102,12 @@ behavior unless the feature explicitly requires otherwise.
 - `FolderListScreen` uses Navigation Compose routes `list`, `preview`,
   `moveDest`, and `fullscreen`. It owns the selected folder/images and route
   state; do not describe this as a local sealed-class navigation model.
-- The Folders flow is composed of `FolderRow`, `ImagePreviewScreen`,
+- The Folders flow is composed of `FolderRow`, `ImageListScreen`,
   `MoveDestScreen`, `ScheduleDialog`, and `WeightDialog`. It supports SAF tree
   selection/re-granting, enable/disable, schedule and weight editing, image
   sorting/selection, image deletion, and cross-folder moves.
 - `FullscreenImageScreen` uses `HorizontalPager` and also edits a photo's
-  focal point with a composition grid. `PreviewScreen` shows the current
+  focal point with a composition grid. `WallpaparPreviewScreen` shows the current
   wallpaper and offers manual rotation and position editing.
 - `SettingsScreen` exposes rotation/unlock/dimming options;
   `WallpaperDebugScreen` reports current wallpaper metadata and colors.

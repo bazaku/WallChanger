@@ -173,7 +173,7 @@ fun FolderListScreen(
             val folderUri = pendingPreviewFolder?.uri
             val folder = folders.find { it.uri == folderUri }
             if (folder != null) {
-                ImagePreviewScreen(
+                ImageListScreen(
                     folder = folder,
                     folders = folders,
                     lastWallpaperStore = lastWallpaperStore,

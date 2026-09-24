@@ -121,7 +121,7 @@ fun AppNavigation(
                         onTopLevelRouteChanged = { folderListIsTopLevel = it },
                     )
 
-                    AppTab.PREVIEW -> PreviewScreen(
+                    AppTab.PREVIEW -> WallpaparPreviewScreen(
                         onChangeWallpaper = { onResult -> viewModel.applyWallpaperNow(onResult) },
                         lastWallpaperStore = lastWallpaperStore,
                         onEditPosition = { imageUri, folderUri ->
