@@ -267,6 +267,7 @@ private fun FolderListContent(
     val coroutineScope = rememberCoroutineScope()
     // Folders swiped away but not yet committed; the removal lands only when the undo snackbar expires.
     var pendingRemoval by remember { mutableStateOf(emptySet<String>()) }
+    var pendingRemovalConfirmation by remember { mutableStateOf<WatchedFolder?>(null) }
 
     LaunchedEffect(folders) {
         val folderUris = folders.mapTo(mutableSetOf()) { it.uri }
@@ -372,18 +373,7 @@ private fun FolderListContent(
                             // SwipeToDismissBox can re-fire onDismiss before the row is disposed.
                             if (folder.uri !in pendingRemoval) {
                                 pendingRemoval = pendingRemoval + folder.uri
-                                coroutineScope.launch {
-                                    val result = snackbarHostState.showSnackbar(
-                                        message = "Removed \"${folder.displayName}\"",
-                                        actionLabel = "Undo",
-                                        duration = SnackbarDuration.Short,
-                                    )
-                                    if (result == SnackbarResult.ActionPerformed) {
-                                        pendingRemoval = pendingRemoval - folder.uri
-                                    } else {
-                                        viewModel.removeFolder(Uri.parse(folder.uri))
-                                    }
-                                }
+                                pendingRemovalConfirmation = folder
                             }
                         },
                         onClick = { onFolderClick(folder) },
@@ -391,6 +381,49 @@ private fun FolderListContent(
                 }
             }
         }
+    }
+
+    pendingRemovalConfirmation?.let { folder ->
+        AlertDialog(
+            onDismissRequest = {
+                pendingRemovalConfirmation = null
+                pendingRemoval = pendingRemoval - folder.uri
+            },
+            title = { Text("Remove folder?") },
+            text = {
+                Text(
+                    "Remove \"${folder.displayName}\" from WallChanger? " +
+                        "Images in the folder will not be deleted.",
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        pendingRemovalConfirmation = null
+                        coroutineScope.launch {
+                            val result = snackbarHostState.showSnackbar(
+                                message = "Removed \"${folder.displayName}\"",
+                                actionLabel = "Undo",
+                                duration = SnackbarDuration.Short,
+                            )
+                            if (result == SnackbarResult.ActionPerformed) {
+                                pendingRemoval = pendingRemoval - folder.uri
+                            } else {
+                                viewModel.removeFolder(Uri.parse(folder.uri))
+                            }
+                        }
+                    },
+                ) { Text("Remove") }
+            },
+            dismissButton = {
+                Button(
+                    onClick = {
+                        pendingRemovalConfirmation = null
+                        pendingRemoval = pendingRemoval - folder.uri
+                    },
+                ) { Text("Cancel") }
+            },
+        )
     }
 
     if (showEnableDialog) {
