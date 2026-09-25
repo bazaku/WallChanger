@@ -43,12 +43,5 @@ class WallpaperPositionStore(
         dao.deleteForFolder(folderUri.toString())
     }
 
-    suspend fun prune(folderUri: Uri, imageUris: List<Uri>) {
-        val folder = folderUri.toString()
-        if (imageUris.isEmpty()) {
-            dao.deleteForFolder(folder)
-        } else {
-            dao.deleteNotIn(folder, imageUris.map(Uri::toString))
-        }
-    }
+    suspend fun prune(folderUri: Uri) = dao.deleteMissingFromImageCache(folderUri.toString())
 }

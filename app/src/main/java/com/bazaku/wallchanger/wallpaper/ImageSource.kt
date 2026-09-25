@@ -205,7 +205,7 @@ class DocumentFileImageSource(
                 cachedAtMs = System.currentTimeMillis(),
             ),
         )
-        wallpaperPositionStore?.prune(folderUri, images.map(ImageEntry::uri))
+        wallpaperPositionStore?.prune(folderUri)
         return images
     }
 

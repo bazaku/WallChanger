@@ -1,5 +1,6 @@
 package com.bazaku.wallchanger.data
 
+import android.net.Uri
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -15,6 +16,7 @@ import org.junit.runner.RunWith
 class FolderDaoTest {
     private lateinit var db: AppDatabase
     private lateinit var dao: FolderDao
+    private lateinit var imageDao: FolderImageCacheDao
     private lateinit var positionStore: WallpaperPositionStore
 
     @Before
@@ -24,6 +26,7 @@ class FolderDaoTest {
             AppDatabase::class.java,
         ).allowMainThreadQueries().build()
         dao = db.folderDao()
+        imageDao = db.folderImageCacheDao()
         positionStore = WallpaperPositionStore(db.wallpaperPositionDao())
     }
 
@@ -103,19 +106,65 @@ class FolderDaoTest {
 
     @Test
     fun wallpaperPosition_pruneRemovesOnlyMissingImagesInFolder() = runBlocking {
-        val folder = android.net.Uri.parse("content://folder")
-        val otherFolder = android.net.Uri.parse("content://other")
-        val keep = android.net.Uri.parse("content://folder/keep")
-        val remove = android.net.Uri.parse("content://folder/remove")
-        val other = android.net.Uri.parse("content://other/image")
+        val folder = Uri.parse("content://folder")
+        val otherFolder = Uri.parse("content://other")
+        val keep = Uri.parse("content://folder/keep")
+        val remove = Uri.parse("content://folder/remove")
+        val other = Uri.parse("content://other/image")
         positionStore.save(keep, folder, 0.2f, 0.3f)
         positionStore.save(remove, folder, 0.4f, 0.5f)
         positionStore.save(other, otherFolder, 0.6f, 0.7f)
+        imageDao.replaceImages(
+            folder.toString(),
+            listOf(FolderImage(folder.toString(), keep.toString(), modifiedAtMs = null)),
+        )
 
-        positionStore.prune(folder, listOf(keep))
+        positionStore.prune(folder)
 
         assertEquals(null, positionStore.get(remove))
         assertEquals(0.2f, positionStore.get(keep)!!.focalX)
+        assertEquals(0.6f, positionStore.get(other)!!.focalX)
+    }
+
+    @Test
+    fun wallpaperPosition_pruneEmptyCacheRemovesOnlyThatFoldersPositions() = runBlocking {
+        val folder = Uri.parse("content://folder")
+        val otherFolder = Uri.parse("content://other")
+        val removed = Uri.parse("content://folder/image")
+        val retained = Uri.parse("content://other/image")
+        positionStore.save(removed, folder, 0.2f, 0.3f)
+        positionStore.save(retained, otherFolder, 0.6f, 0.7f)
+
+        positionStore.prune(folder)
+
+        assertEquals(null, positionStore.get(removed))
+        assertEquals(0.6f, positionStore.get(retained)!!.focalX)
+    }
+
+    @Test
+    fun wallpaperPosition_pruneHandlesMoreImagesThanSqliteBindLimit() = runBlocking {
+        val folder = Uri.parse("content://folder")
+        val otherFolder = Uri.parse("content://other")
+        val retained = Uri.parse("content://folder/image/999")
+        val stale = Uri.parse("content://folder/stale")
+        val other = Uri.parse("content://other/image")
+        val cachedImages = (0..999).map { index ->
+            FolderImage(
+                folderUri = folder.toString(),
+                imageUri = "content://folder/image/$index",
+                modifiedAtMs = null,
+            )
+        }
+
+        positionStore.save(retained, folder, 0.2f, 0.3f)
+        positionStore.save(stale, folder, 0.4f, 0.5f)
+        positionStore.save(other, otherFolder, 0.6f, 0.7f)
+        imageDao.replaceImages(folder.toString(), cachedImages)
+
+        positionStore.prune(folder)
+
+        assertEquals(null, positionStore.get(stale))
+        assertEquals(0.2f, positionStore.get(retained)!!.focalX)
         assertEquals(0.6f, positionStore.get(other)!!.focalX)
     }
 }

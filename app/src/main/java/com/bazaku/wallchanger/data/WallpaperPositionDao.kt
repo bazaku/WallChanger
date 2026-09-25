@@ -31,7 +31,11 @@ interface WallpaperPositionDao {
 
     @Query(
         "DELETE FROM wallpaper_positions WHERE folderUri = :folderUri " +
-            "AND imageUri NOT IN (:imageUris)",
+            "AND NOT EXISTS (" +
+            "SELECT 1 FROM folder_images " +
+            "WHERE folder_images.folderUri = :folderUri " +
+            "AND folder_images.imageUri = wallpaper_positions.imageUri" +
+            ")",
     )
-    suspend fun deleteNotIn(folderUri: String, imageUris: List<String>)
+    suspend fun deleteMissingFromImageCache(folderUri: String)
 }
