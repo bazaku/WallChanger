@@ -20,6 +20,7 @@ import java.util.concurrent.ConcurrentHashMap
 interface ImageSource {
     fun listImages(folderUri: Uri): List<Uri>
     suspend fun getCachedImages(folderUri: Uri): List<Uri>
+    suspend fun hasCachedImages(folderUri: Uri): Boolean
     suspend fun getCachedImageEntries(folderUri: Uri): List<ImageEntry> =
         getCachedImages(folderUri).map { ImageEntry(it, null) }
     suspend fun pickRandomImage(folderUri: Uri): Uri?
@@ -61,6 +62,19 @@ class DocumentFileImageSource(
         return getCachedImageEntries(folderUri).map(ImageEntry::uri)
     }
 
+    override suspend fun hasCachedImages(folderUri: Uri): Boolean {
+        val folder = folderUri.toString()
+        val cached = cacheDao.get(folder) ?: return refreshCache(folderUri).isNotEmpty()
+        val hasImages = cacheDao.hasImages(folder)
+        val needsRefresh =
+            System.currentTimeMillis() - cached.cachedAtMs >= CACHE_TTL_MS ||
+                (hasImages && !cached.imageMetadataComplete)
+        if (needsRefresh) {
+            refreshInBackground(folderUri)
+        }
+        return hasImages
+    }
+
     override suspend fun getCachedImageEntries(folderUri: Uri): List<ImageEntry> {
         val cached = cacheDao.get(folderUri.toString())
         return if (cached != null) {
@@ -71,16 +85,7 @@ class DocumentFileImageSource(
                 System.currentTimeMillis() - cached.cachedAtMs >= CACHE_TTL_MS ||
                     (entries.isNotEmpty() && !cached.imageMetadataComplete)
             if (needsRefresh) {
-                val refresh = startRefresh(folderUri)
-                refreshScope.launch {
-                    try {
-                        refresh.await()
-                    } catch (error: CancellationException) {
-                        throw error
-                    } catch (_: Exception) {
-                        // Keep serving the stale cache. A later read can retry the refresh.
-                    }
-                }
+                refreshInBackground(folderUri)
             }
             entries
         } else {
@@ -99,16 +104,7 @@ class DocumentFileImageSource(
             System.currentTimeMillis() - cached.cachedAtMs >= CACHE_TTL_MS ||
                 (!cached.imageMetadataComplete && entries != null)
         if (needsRefresh) {
-            val refresh = startRefresh(folderUri)
-            refreshScope.launch {
-                try {
-                    refresh.await()
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (_: Exception) {
-                    // Keep serving the stale cache. A later read can retry the refresh.
-                }
-            }
+            refreshInBackground(folderUri)
         }
         return entries?.let(Uri::parse)
     }
@@ -154,6 +150,19 @@ class DocumentFileImageSource(
 
     private suspend fun refreshCache(folderUri: Uri): List<ImageEntry> {
         return startRefresh(folderUri).await()
+    }
+
+    private fun refreshInBackground(folderUri: Uri) {
+        val refresh = startRefresh(folderUri)
+        refreshScope.launch {
+            try {
+                refresh.await()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                // Keep serving the stale cache. A later read can retry the refresh.
+            }
+        }
     }
 
     private fun startRefresh(folderUri: Uri): Deferred<List<ImageEntry>> {

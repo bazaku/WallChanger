@@ -15,6 +15,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -32,6 +33,8 @@ import java.util.concurrent.atomic.AtomicInteger
 private class FakeFolderImageCacheDao : FolderImageCacheDao {
     private val store = mutableMapOf<String, FolderImageCache>()
     private val images = mutableMapOf<String, MutableList<FolderImage>>()
+    var imageRowsRead: Int = 0
+        private set
 
     override suspend fun get(folderUri: String): FolderImageCache? = store[folderUri]
 
@@ -39,7 +42,13 @@ private class FakeFolderImageCacheDao : FolderImageCacheDao {
         store[cache.folderUri] = cache
     }
 
-    override suspend fun getImages(folderUri: String): List<FolderImage> = images[folderUri].orEmpty()
+    override suspend fun getImages(folderUri: String): List<FolderImage> {
+        imageRowsRead += 1
+        return images[folderUri].orEmpty()
+    }
+
+    override suspend fun hasImages(folderUri: String): Boolean =
+        images[folderUri].orEmpty().isNotEmpty()
 
     override suspend fun pickRandomImage(folderUri: String): String? = images[folderUri].orEmpty().randomOrNull()?.imageUri
 
@@ -79,6 +88,23 @@ class DocumentFileImageSourceTest {
     @After
     fun tearDown() {
         refreshScope.cancel()
+    }
+
+    @Test
+    fun hasCachedImages_checksPresenceWithoutLoadingImageRows() = runBlocking {
+        val populatedFolder = Uri.parse("content://tree/populated")
+        val emptyFolder = Uri.parse("content://tree/empty")
+        val dao = FakeFolderImageCacheDao()
+        dao.put(FolderImageCache(populatedFolder.toString(), System.currentTimeMillis()))
+        dao.putImages(listOf(FolderImage(populatedFolder.toString(), "content://image/one", null)))
+        dao.put(FolderImageCache(emptyFolder.toString(), System.currentTimeMillis()))
+        val source = DocumentFileImageSource(
+            RuntimeEnvironment.getApplication(), dao, refreshScope = refreshScope,
+        )
+
+        assertTrue(source.hasCachedImages(populatedFolder))
+        assertFalse(source.hasCachedImages(emptyFolder))
+        assertEquals(0, dao.imageRowsRead)
     }
 
     @Test

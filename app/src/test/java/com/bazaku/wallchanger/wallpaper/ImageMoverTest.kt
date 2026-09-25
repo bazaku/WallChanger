@@ -85,6 +85,7 @@ private class RecordingImageSource : ImageSource {
     val patches = mutableListOf<MovedUrisPatch>()
     override fun listImages(folderUri: Uri) = emptyList<Uri>()
     override suspend fun getCachedImages(folderUri: Uri) = emptyList<Uri>()
+    override suspend fun hasCachedImages(folderUri: Uri) = false
     override suspend fun pickRandomImage(folderUri: Uri) = null
     override suspend fun rebuildCache(folderUri: Uri): List<Uri> {
         rebuilt += folderUri.toString()

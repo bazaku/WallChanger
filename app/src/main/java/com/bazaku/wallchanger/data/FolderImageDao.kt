@@ -11,6 +11,9 @@ interface FolderImageDao {
     @Query("SELECT * FROM folder_images WHERE folderUri = :folderUri ORDER BY rowid")
     suspend fun getImages(folderUri: String): List<FolderImage>
 
+    @Query("SELECT EXISTS(SELECT 1 FROM folder_images WHERE folderUri = :folderUri)")
+    suspend fun hasImages(folderUri: String): Boolean
+
     @Query("SELECT imageUri FROM folder_images WHERE folderUri = :folderUri ORDER BY RANDOM() LIMIT 1")
     suspend fun pickRandomImage(folderUri: String): String?
 

@@ -3,6 +3,7 @@ package com.bazaku.wallchanger.wallpaper
 import android.net.Uri
 import com.bazaku.wallchanger.data.FolderProvider
 import com.bazaku.wallchanger.data.WatchedFolder
+import kotlin.random.Random
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
@@ -27,6 +28,9 @@ private class FakeImageSource(private val imagesByFolder: Map<String, List<Uri>>
 
     override suspend fun getCachedImages(folderUri: Uri): List<Uri> = listImages(folderUri)
 
+    override suspend fun hasCachedImages(folderUri: Uri): Boolean =
+        imagesByFolder[folderUri.toString()].orEmpty().isNotEmpty()
+
     override suspend fun pickRandomImage(folderUri: Uri): Uri? =
         listImages(folderUri).let { if (it.isEmpty()) null else it.random() }
 
@@ -38,6 +42,10 @@ private class FakeImageSource(private val imagesByFolder: Map<String, List<Uri>>
         removedFromSource: List<Uri>,
         addedToDest: List<Uri>,
     ) = Unit
+}
+
+private class FirstItemRandom : Random() {
+    override fun nextBits(bitCount: Int): Int = 0
 }
 
 @RunWith(RobolectricTestRunner::class)
@@ -69,6 +77,33 @@ class WallpaperUpdaterTest {
         )
 
         assertNull(updater.pickNext())
+    }
+
+    @Test
+    fun pickNext_folderWithNoImagesIsExcludedFromRandomPool() = runBlocking {
+        val emptyFolderUri = "content://folder-empty"
+        val populatedFolderUri = "content://folder-populated"
+        val imageUri = mockUri("content://folder-populated/img1.jpg")
+        val updater = WallpaperUpdater(
+            folderProvider = FakeFolderProvider(
+                listOf(
+                    WatchedFolder(uri = emptyFolderUri, displayName = "Empty", enabled = true),
+                    WatchedFolder(uri = populatedFolderUri, displayName = "Populated", enabled = true),
+                ),
+            ),
+            imageSource = FakeImageSource(
+                mapOf(
+                    emptyFolderUri to emptyList(),
+                    populatedFolderUri to listOf(imageUri),
+                ),
+            ),
+            random = FirstItemRandom(),
+        )
+
+        val result = updater.pickNext()
+
+        assertEquals(populatedFolderUri, result?.folderUri)
+        assertTrue(result?.imageUri === imageUri)
     }
 
     @Test
