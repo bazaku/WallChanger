@@ -1,6 +1,7 @@
 package com.bazaku.wallchanger.ui
 
 import android.net.Uri
+import androidx.paging.PagingSource
 import com.bazaku.wallchanger.data.FolderDao
 import com.bazaku.wallchanger.data.FolderImageCache
 import com.bazaku.wallchanger.data.FolderImageCacheDao
@@ -64,6 +65,9 @@ private class NoOpCacheDao : FolderImageCacheDao {
     override suspend fun get(folderUri: String) = null
     override suspend fun put(cache: FolderImageCache) = Unit
     override suspend fun getImages(folderUri: String): List<FolderImage> = emptyList()
+    override suspend fun getImageIndex(folderUri: String, imageUri: String, newestFirst: Boolean): Int? = null
+    override fun pageImages(folderUri: String, newestFirst: Boolean): PagingSource<Int, FolderImage> =
+        error("Paging is not used by FolderListViewModelTest")
     override suspend fun countImages(folderUri: String): Int = 0
     override suspend fun getNewestImage(folderUri: String): FolderImage? = null
     override suspend fun hasImages(folderUri: String): Boolean = false

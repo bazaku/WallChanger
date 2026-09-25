@@ -149,11 +149,14 @@ fun AppNavigation(
                 if (selectedTab == AppTab.PREVIEW) {
                     previewEditImage?.let { (imageUri, folderUri) ->
                         FullscreenImageScreen(
-                            images = listOf(imageUri),
+                            imageSource = imageSource,
+                            initialImageUri = imageUri,
                             initialIndex = 0,
+                            sortOrder = ImageSortOrder.NEWEST_FIRST,
                             folderUri = folderUri,
                             wallpaperPositionStore = wallpaperPositionStore,
                             startInEditMode = true,
+                            singleImage = true,
                             onDismiss = { previewEditImage = null },
                             onEditFinished = { previewEditImage = null },
                             onEditSaved = { lastWallpaperStore.requestWallpaperReload() },

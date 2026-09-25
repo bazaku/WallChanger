@@ -55,6 +55,22 @@ class ImageListScreenTest {
     }
 
     @Test
+    fun updateDraggedSelection_keepsEarlierPageSelectionWhenSelectingLaterPageUri() {
+        val firstPageUri = Uri.parse("content://images/page-1")
+        val laterPageUri = Uri.parse("content://images/page-20")
+        val selectedFromEarlierPage = updateDraggedSelection(
+            emptySet(),
+            firstPageUri,
+            select = true,
+        )
+
+        assertEquals(
+            setOf(firstPageUri, laterPageUri),
+            updateDraggedSelection(selectedFromEarlierPage, laterPageUri, select = true),
+        )
+    }
+
+    @Test
     fun sortImageEntries_newestFirst_putsUnknownDatesLast() {
         val entries = listOf(
             ImageEntry(Uri.parse("content://image/old"), 100L),

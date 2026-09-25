@@ -1,6 +1,7 @@
 package com.bazaku.wallchanger.data
 
 import android.net.Uri
+import androidx.paging.PagingSource
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -111,6 +112,98 @@ class FolderDaoTest {
         assertNull(imageDao.getNewestImage("content://folder/without-rows"))
         assertEquals(0, imageDao.countImages(emptyFolder))
         assertNull(imageDao.getNewestImage(emptyFolder))
+    }
+
+    @Test
+    fun pageImages_keepsSortOrderAcrossPageBoundaries() = runBlocking {
+        val folder = "content://folder/paged"
+        imageDao.putImages(
+            listOf(
+                FolderImage(folder, "content://images/old", 100L),
+                FolderImage(folder, "content://images/tie-z", 300L),
+                FolderImage(folder, "content://images/unknown-z", null),
+                FolderImage(folder, "content://images/newest", 400L),
+                FolderImage(folder, "content://images/tie-a", 300L),
+                FolderImage(folder, "content://images/unknown-a", null),
+                FolderImage(folder, "content://images/middle", 200L),
+            ),
+        )
+
+        assertEquals(
+            listOf(
+                "content://images/newest",
+                "content://images/tie-a",
+                "content://images/tie-z",
+                "content://images/middle",
+                "content://images/old",
+                "content://images/unknown-a",
+                "content://images/unknown-z",
+            ),
+            readPagedUris(folder, newestFirst = true, pageSize = 2),
+        )
+        assertEquals(
+            listOf(
+                "content://images/old",
+                "content://images/middle",
+                "content://images/tie-a",
+                "content://images/tie-z",
+                "content://images/newest",
+                "content://images/unknown-a",
+                "content://images/unknown-z",
+            ),
+            readPagedUris(folder, newestFirst = false, pageSize = 3),
+        )
+    }
+
+    @Test
+    fun pageImages_canStartFromFullscreenItemOnLaterPage() = runBlocking {
+        val folder = "content://folder/later-page"
+        val rows = (0..179).map { index ->
+            FolderImage(folder, "content://images/$index", index.toLong())
+        }
+        imageDao.putImages(rows)
+        val source = imageDao.pageImages(folder, newestFirst = true)
+        assertEquals(120, imageDao.getImageIndex(folder, "content://images/59", newestFirst = true))
+        assertNull(imageDao.getImageIndex(folder, "content://images/missing", newestFirst = true))
+
+        val page = source.load(
+            PagingSource.LoadParams.Refresh<Int>(
+                key = 120,
+                loadSize = 30,
+                placeholdersEnabled = true,
+            ),
+        ) as PagingSource.LoadResult.Page<Int, FolderImage>
+
+        assertEquals(120, page.itemsBefore)
+        assertEquals("content://images/59", page.data.first().imageUri)
+        assertEquals("content://images/30", page.data.last().imageUri)
+    }
+
+    private suspend fun readPagedUris(
+        folderUri: String,
+        newestFirst: Boolean,
+        pageSize: Int,
+    ): List<String> {
+        val source = imageDao.pageImages(folderUri, newestFirst)
+        var page = source.load(
+            PagingSource.LoadParams.Refresh<Int>(
+                key = null,
+                loadSize = pageSize,
+                placeholdersEnabled = true,
+            ),
+        ) as PagingSource.LoadResult.Page<Int, FolderImage>
+        val images = page.data.map(FolderImage::imageUri).toMutableList()
+        while (page.nextKey != null) {
+            page = source.load(
+                PagingSource.LoadParams.Append(
+                    key = page.nextKey!!,
+                    loadSize = pageSize,
+                    placeholdersEnabled = true,
+                ),
+            ) as PagingSource.LoadResult.Page<Int, FolderImage>
+            images += page.data.map(FolderImage::imageUri)
+        }
+        return images
     }
 
     @Test

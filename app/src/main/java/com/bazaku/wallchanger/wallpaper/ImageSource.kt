@@ -7,6 +7,14 @@ import com.bazaku.wallchanger.data.FolderImage
 import com.bazaku.wallchanger.data.FolderImageCache
 import com.bazaku.wallchanger.data.FolderImageCacheDao
 import com.bazaku.wallchanger.data.WallpaperPositionStore
+import androidx.paging.Pager
+import androidx.paging.PagingConfig
+import androidx.paging.PagingData
+import androidx.paging.map
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -17,6 +25,21 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.ConcurrentHashMap
 
+private fun sortCachedImageEntries(
+    entries: List<ImageEntry>,
+    newestFirst: Boolean,
+): List<ImageEntry> = entries.sortedWith { left, right ->
+    val dateComparison = when {
+        left.modifiedAtMs == null && right.modifiedAtMs == null -> 0
+        left.modifiedAtMs == null -> 1
+        right.modifiedAtMs == null -> -1
+        newestFirst -> right.modifiedAtMs.compareTo(left.modifiedAtMs)
+        else -> left.modifiedAtMs.compareTo(right.modifiedAtMs)
+    }
+    if (dateComparison != 0) dateComparison
+    else left.uri.toString().compareTo(right.uri.toString())
+}
+
 interface ImageSource {
     fun listImages(folderUri: Uri): List<Uri>
     suspend fun getCachedImages(folderUri: Uri): List<Uri>
@@ -24,10 +47,27 @@ interface ImageSource {
     suspend fun hasCachedImages(folderUri: Uri): Boolean
     suspend fun getCachedImageEntries(folderUri: Uri): List<ImageEntry> =
         getCachedImages(folderUri).map { ImageEntry(it, null) }
+    suspend fun getCachedImageIndex(
+        folderUri: Uri,
+        imageUri: Uri,
+        newestFirst: Boolean,
+    ): Int? = sortCachedImageEntries(getCachedImageEntries(folderUri), newestFirst)
+        .indexOfFirst { it.uri == imageUri }
+        .takeIf { it >= 0 }
+    fun observePagedImageEntries(
+        folderUri: Uri,
+        newestFirst: Boolean,
+        initialIndex: Int = 0,
+    ): Flow<PagingData<ImageEntry>> = flow {
+        emit(PagingData.from(sortCachedImageEntries(getCachedImageEntries(folderUri), newestFirst)))
+    }
     suspend fun getCachedCoverImageEntry(folderUri: Uri): ImageEntry? =
         newestImageEntry(getCachedImageEntries(folderUri))
     suspend fun pickRandomImage(folderUri: Uri): Uri?
     suspend fun rebuildCache(folderUri: Uri): List<Uri>
+    suspend fun refreshCachedImages(folderUri: Uri) {
+        rebuildCache(folderUri)
+    }
     suspend fun rebuildCacheEntries(folderUri: Uri): List<ImageEntry> =
         rebuildCache(folderUri).map { ImageEntry(it, null) }
     suspend fun applyMovedUris(
@@ -58,6 +98,7 @@ class DocumentFileImageSource(
 ) : ImageSource {
     companion object {
         private const val CACHE_TTL_MS = 12 * 60 * 60 * 1000L
+        private const val PAGE_SIZE = 60
     }
 
     private val refreshes = mutableMapOf<String, Deferred<List<ImageEntry>>>()
@@ -107,6 +148,51 @@ class DocumentFileImageSource(
         }
     }
 
+    override suspend fun getCachedImageIndex(
+        folderUri: Uri,
+        imageUri: Uri,
+        newestFirst: Boolean,
+    ): Int? {
+        val folder = folderUri.toString()
+        val cached = cacheDao.get(folder)
+        if (cached == null) {
+            refreshCache(folderUri)
+        } else if (needsRefresh(cached, cacheDao.hasImages(folder))) {
+            refreshInBackground(folderUri)
+        }
+        return cacheDao.getImageIndex(folder, imageUri.toString(), newestFirst)
+    }
+
+    override fun observePagedImageEntries(
+        folderUri: Uri,
+        newestFirst: Boolean,
+        initialIndex: Int,
+    ): Flow<PagingData<ImageEntry>> = flow {
+        val folder = folderUri.toString()
+        val cached = cacheDao.get(folder)
+        if (cached == null) {
+            refreshCache(folderUri)
+        } else if (needsRefresh(cached, cacheDao.hasImages(folder))) {
+            refreshInBackground(folderUri)
+        }
+
+        emitAll(
+            Pager(
+                config = PagingConfig(
+                    pageSize = PAGE_SIZE,
+                    initialLoadSize = PAGE_SIZE,
+                    prefetchDistance = PAGE_SIZE / 2,
+                    maxSize = PAGE_SIZE * 5,
+                    enablePlaceholders = true,
+                ),
+                initialKey = initialIndex.coerceAtLeast(0),
+                pagingSourceFactory = { cacheDao.pageImages(folder, newestFirst) },
+            ).flow.map { page ->
+                page.map { image -> ImageEntry(Uri.parse(image.imageUri), image.modifiedAtMs) }
+            },
+        )
+    }
+
     override suspend fun getCachedCoverImageEntry(folderUri: Uri): ImageEntry? {
         val folder = folderUri.toString()
         val cached = cacheDao.get(folder) ?: return newestImageEntry(refreshCache(folderUri))
@@ -132,6 +218,10 @@ class DocumentFileImageSource(
 
     override suspend fun rebuildCache(folderUri: Uri): List<Uri> =
         rebuildCacheEntries(folderUri).map(ImageEntry::uri)
+
+    override suspend fun refreshCachedImages(folderUri: Uri) {
+        refreshCache(folderUri)
+    }
 
     override suspend fun rebuildCacheEntries(folderUri: Uri): List<ImageEntry> =
         refreshCache(folderUri)

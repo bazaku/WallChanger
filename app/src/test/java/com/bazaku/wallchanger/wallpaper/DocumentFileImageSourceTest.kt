@@ -3,6 +3,7 @@ package com.bazaku.wallchanger.wallpaper
 import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
+import androidx.paging.PagingSource
 import com.bazaku.wallchanger.data.FolderImageCache
 import com.bazaku.wallchanger.data.FolderImageCacheDao
 import com.bazaku.wallchanger.data.FolderImage
@@ -46,6 +47,11 @@ private class FakeFolderImageCacheDao : FolderImageCacheDao {
         imageRowsRead += 1
         return images[folderUri].orEmpty()
     }
+
+    override suspend fun getImageIndex(folderUri: String, imageUri: String, newestFirst: Boolean): Int? = null
+
+    override fun pageImages(folderUri: String, newestFirst: Boolean): PagingSource<Int, FolderImage> =
+        error("Paging is not used by the fake image DAO")
 
     override suspend fun countImages(folderUri: String): Int = images[folderUri].orEmpty().size
 

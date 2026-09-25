@@ -69,6 +69,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
+private data class PendingFullscreen(
+    val imageUri: Uri,
+    val index: Int,
+    val sortOrder: ImageSortOrder,
+)
+
 internal fun visibleFolders(
     folders: List<WatchedFolder>,
     pendingRemoval: Set<String>,
@@ -107,9 +113,9 @@ fun FolderListScreen(
     val currentBackStackEntry by navController.currentBackStackEntryAsState()
     val folders by viewModel.folders.collectAsState()
     val context = LocalContext.current
-    // Route args must be primitives; the selected folder/images ride here instead.
+    // Keep folder and current-image paging state here; navigation routes stay primitive.
     var pendingPreviewFolder by remember { mutableStateOf<WatchedFolder?>(null) }
-    var pendingFullscreen by remember { mutableStateOf<Pair<List<Uri>, Int>?>(null) }
+    var pendingFullscreen by remember { mutableStateOf<PendingFullscreen?>(null) }
     var pendingMoveDest by remember { mutableStateOf<WatchedFolder?>(null) }
     var selectedImages by remember { mutableStateOf(emptySet<Uri>()) }
     var selectingImages by remember { mutableStateOf(false) }
@@ -192,8 +198,8 @@ fun FolderListScreen(
                         pendingMoveDest = null
                         navController.popBackStack()
                     },
-                    onImageClick = { images, index ->
-                        pendingFullscreen = images to index
+                    onImageClick = { imageUri, index, sortOrder ->
+                        pendingFullscreen = PendingFullscreen(imageUri, index, sortOrder)
                         navController.navigate("fullscreen")
                     },
                     onPickDestination = { navController.navigate("moveDest") },
@@ -235,10 +241,11 @@ fun FolderListScreen(
             val fullscreen = pendingFullscreen
             val folder = pendingPreviewFolder
             if (fullscreen != null && folder != null) {
-                val (images, initialIndex) = fullscreen
                 FullscreenImageScreen(
-                    images = images,
-                    initialIndex = initialIndex,
+                    imageSource = imageSource,
+                    initialImageUri = fullscreen.imageUri,
+                    initialIndex = fullscreen.index,
+                    sortOrder = fullscreen.sortOrder,
                     folderUri = Uri.parse(folder.uri),
                     wallpaperPositionStore = wallpaperPositionStore,
                     onDismiss = { navController.popBackStack() },

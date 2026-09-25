@@ -1,6 +1,7 @@
 package com.bazaku.wallchanger.data
 
 import android.net.Uri
+import androidx.paging.PagingSource
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
@@ -75,6 +76,9 @@ private class FakeFolderImageCacheDao : FolderImageCacheDao {
     }
 
     override suspend fun getImages(folderUri: String): List<FolderImage> = emptyList()
+    override suspend fun getImageIndex(folderUri: String, imageUri: String, newestFirst: Boolean): Int? = null
+    override fun pageImages(folderUri: String, newestFirst: Boolean): PagingSource<Int, FolderImage> =
+        error("Paging is not used by FolderRepositoryTest")
     override suspend fun countImages(folderUri: String): Int = 0
     override suspend fun getNewestImage(folderUri: String): FolderImage? = null
     override suspend fun hasImages(folderUri: String): Boolean = false

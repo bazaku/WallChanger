@@ -22,9 +22,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -39,8 +41,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import androidx.paging.PagingData
+import androidx.paging.compose.collectAsLazyPagingItems
 import com.bazaku.wallchanger.data.WallpaperPosition
 import com.bazaku.wallchanger.data.WallpaperPositionStore
+import com.bazaku.wallchanger.wallpaper.ImageEntry
+import com.bazaku.wallchanger.wallpaper.ImageSource
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
 @Composable
@@ -70,16 +79,81 @@ private fun PhotoCompositionGrid(modifier: Modifier = Modifier) {
 
 @Composable
 fun FullscreenImageScreen(
-    images: List<Uri>,
+    imageSource: ImageSource,
+    initialImageUri: Uri,
     initialIndex: Int,
+    sortOrder: ImageSortOrder,
     folderUri: Uri,
     wallpaperPositionStore: WallpaperPositionStore,
     onDismiss: () -> Unit,
+    singleImage: Boolean = false,
     startInEditMode: Boolean = false,
     onEditFinished: (() -> Unit)? = null,
     onEditSaved: (() -> Unit)? = null,
 ) {
-    val pagerState = rememberPagerState(initialPage = initialIndex) { images.size }
+    val newestFirst = sortOrder == ImageSortOrder.NEWEST_FIRST
+    val resolvedStartIndex by produceState<Int?>(
+        initialValue = if (singleImage) 0 else null,
+        imageSource,
+        folderUri,
+        initialImageUri,
+        newestFirst,
+        initialIndex,
+        singleImage,
+    ) {
+        value = if (singleImage) {
+            0
+        } else {
+            withContext(Dispatchers.IO) {
+                imageSource.getCachedImageIndex(folderUri, initialImageUri, newestFirst)
+                    ?: initialIndex.coerceAtLeast(0)
+            }
+        }
+    }
+    val pageFlow = remember(
+        imageSource,
+        folderUri,
+        initialImageUri,
+        initialIndex,
+        sortOrder,
+        singleImage,
+        resolvedStartIndex,
+    ) {
+        when {
+            resolvedStartIndex == null -> flowOf(PagingData.empty<ImageEntry>())
+            singleImage -> flowOf(PagingData.from(listOf(ImageEntry(initialImageUri, null))))
+            else -> imageSource.observePagedImageEntries(
+                folderUri = folderUri,
+                newestFirst = newestFirst,
+                initialIndex = resolvedStartIndex ?: 0,
+            )
+        }
+    }
+    val pagedImages = pageFlow.collectAsLazyPagingItems()
+    val startIndex = resolvedStartIndex ?: 0
+    val pagerState = rememberPagerState(initialPage = startIndex) {
+        pagedImages.itemCount
+    }
+    var initialPageApplied by remember(initialImageUri, startIndex, sortOrder, folderUri) {
+        mutableStateOf(false)
+    }
+    LaunchedEffect(pagedImages.itemCount, resolvedStartIndex) {
+        if (resolvedStartIndex != null && !initialPageApplied && pagedImages.itemCount > startIndex) {
+            val uriAtStartIndex = pagedImages[startIndex]?.uri
+            val targetIndex = if (uriAtStartIndex == initialImageUri) {
+                startIndex
+            } else {
+                withContext(Dispatchers.IO) {
+                    imageSource.getCachedImageIndex(folderUri, initialImageUri, newestFirst)
+                        ?: startIndex
+                }
+            }
+            if (targetIndex < pagedImages.itemCount && pagerState.currentPage != targetIndex) {
+                pagerState.scrollToPage(targetIndex)
+            }
+            initialPageApplied = true
+        }
+    }
     val savedPositions by wallpaperPositionStore.observeForFolder(folderUri)
         .collectAsState(initial = emptyList())
     val positionByUri = remember(savedPositions) {
@@ -89,7 +163,8 @@ fun FullscreenImageScreen(
         }
     }
     val scope = rememberCoroutineScope()
-    val currentUri = images.getOrNull(pagerState.currentPage)
+    val currentPage = pagerState.currentPage.takeIf { it in 0 until pagedImages.itemCount }
+    val currentUri = currentPage?.let { pagedImages[it]?.uri }
     val savedPosition = currentUri?.let { positionByUri[it.toString()] } ?: WallpaperPosition.centered()
     var adjusting by remember { mutableStateOf(startInEditMode) }
     var draftPosition by remember(currentUri, savedPosition) { mutableStateOf(savedPosition) }
@@ -126,39 +201,42 @@ fun FullscreenImageScreen(
             modifier = Modifier.fillMaxSize(),
             userScrollEnabled = !adjusting,
         ) { page ->
-            AsyncImage(
-                model = images[page],
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                alignment = WallpaperPositionAlignment(
-                    if (page == pagerState.currentPage && adjusting) {
-                        draftPosition
-                    } else {
-                        positionByUri[images[page].toString()] ?: WallpaperPosition.centered()
-                    },
-                ),
-                modifier = Modifier
-                    .fillMaxSize()
-                    .then(
-                        if (adjusting && page == pagerState.currentPage) {
-                            Modifier.pointerInput(images[page]) {
-                                detectDragGestures { change, dragAmount ->
-                                    change.consume()
-                                    latestDragHandler(dragAmount, size)
-                                }
-                            }
+            val imageUri = pagedImages[page]?.uri
+            if (imageUri != null) {
+                AsyncImage(
+                    model = imageUri,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    alignment = WallpaperPositionAlignment(
+                        if (page == pagerState.currentPage && adjusting) {
+                            draftPosition
                         } else {
-                            Modifier
-                        },
-                    )
-                    .then(
-                        if (adjusting) {
-                            Modifier
-                        } else {
-                            Modifier.clickable { onDismiss() }
+                            positionByUri[imageUri.toString()] ?: WallpaperPosition.centered()
                         },
                     ),
-            )
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(
+                            if (adjusting && page == pagerState.currentPage) {
+                                Modifier.pointerInput(imageUri) {
+                                    detectDragGestures { change, dragAmount ->
+                                        change.consume()
+                                        latestDragHandler(dragAmount, size)
+                                    }
+                                }
+                            } else {
+                                Modifier
+                            },
+                        )
+                        .then(
+                            if (adjusting) {
+                                Modifier
+                            } else {
+                                Modifier.clickable { onDismiss() }
+                            },
+                        ),
+                )
+            }
         }
         if (adjusting) {
             PhotoCompositionGrid(modifier = Modifier.matchParentSize())

@@ -14,7 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.DriveFileMove
@@ -58,10 +58,11 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.paging.compose.collectAsLazyPagingItems
+import androidx.paging.compose.itemKey
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import coil.compose.AsyncImage
@@ -96,7 +97,7 @@ internal fun <T> updateDraggedSelection(
     select: Boolean,
 ): Set<T> = if (select) selected + uri else selected - uri
 
-internal enum class ImageSortOrder {
+enum class ImageSortOrder {
     NEWEST_FIRST,
     OLDEST_FIRST,
 }
@@ -124,14 +125,14 @@ internal fun sortImageEntries(
     }
 }
 
-private fun LazyGridState.uriAt(position: Offset, images: List<Uri>): Uri? {
+private fun LazyGridState.uriAt(position: Offset): Uri? {
     val item = layoutInfo.visibleItemsInfo.firstOrNull { info ->
         position.x >= info.offset.x &&
             position.x < info.offset.x + info.size.width &&
             position.y >= info.offset.y &&
             position.y < info.offset.y + info.size.height
     }
-    return item?.index?.let(images::getOrNull)
+    return item?.key as? Uri
 }
 
 private data class PendingMoveRetry(val images: List<Uri>, val dest: WatchedFolder)
@@ -161,7 +162,7 @@ fun ImageListScreen(
     onSelectingChange: (Boolean) -> Unit,
     onPendingDestChange: (WatchedFolder?) -> Unit,
     onBack: () -> Unit,
-    onImageClick: (images: List<Uri>, index: Int) -> Unit,
+    onImageClick: (imageUri: Uri, index: Int, sortOrder: ImageSortOrder) -> Unit,
     onPickDestination: () -> Unit,
     onSetSchedule: (Set<DayOfWeek>, Int, Int) -> Unit,
     onSetWeight: (Int) -> Unit,
@@ -169,7 +170,6 @@ fun ImageListScreen(
     writeGrantTick: Int = 0,
     modifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
     val configuration = LocalConfiguration.current
     val previewAspectRatio = phoneAspectRatio(
         screenWidthDp = configuration.screenWidthDp,
@@ -185,7 +185,6 @@ fun ImageListScreen(
     }
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
-    var imageEntries by remember(folder.uri) { mutableStateOf<List<ImageEntry>>(emptyList()) }
     var sortOrder by remember(folder.uri) { mutableStateOf(ImageSortOrder.NEWEST_FIRST) }
     var reloading by remember(folder.uri) { mutableStateOf(false) }
     var showScheduleDialog by remember { mutableStateOf(false) }
@@ -198,23 +197,18 @@ fun ImageListScreen(
     var handledGrantTick by remember { mutableIntStateOf(0) }
     val gridState = rememberLazyGridState()
     val latestSelected by rememberUpdatedState(selected)
-    val images = remember(imageEntries, sortOrder) {
-        sortImageEntries(imageEntries, sortOrder).map(ImageEntry::uri)
-    }
+    val pagedImages = remember(imageSource, folder.uri, sortOrder) {
+        imageSource.observePagedImageEntries(
+            folderUri = Uri.parse(folder.uri),
+            newestFirst = sortOrder == ImageSortOrder.NEWEST_FIRST,
+        )
+    }.collectAsLazyPagingItems()
     val savedPositions by wallpaperPositionStore.observeForFolder(Uri.parse(folder.uri))
         .collectAsState(initial = emptyList())
     val positionByUri = remember(savedPositions) {
         savedPositions.associate { position ->
             val clamped = position.clamped()
             clamped.imageUri to clamped
-        }
-    }
-
-    suspend fun loadImages(forceRebuild: Boolean): List<ImageEntry> {
-        return withContext(Dispatchers.IO) {
-            val folderUri = Uri.parse(folder.uri)
-            if (forceRebuild) imageSource.rebuildCacheEntries(folderUri)
-            else imageSource.getCachedImageEntries(folderUri)
         }
     }
 
@@ -229,7 +223,6 @@ fun ImageListScreen(
             moving = false
             onPendingDestChange(null)
         }
-        imageEntries = loadImages(forceRebuild = false)
         onSelectedChange(emptySet())
         onSelectingChange(false)
         val needsWrite = result.items.filter { it.failReason == MoveFailReason.MISSING_WRITE }
@@ -272,7 +265,9 @@ fun ImageListScreen(
         } finally {
             moving = false
         }
-        imageEntries = loadImages(forceRebuild = true)
+        withContext(Dispatchers.IO) {
+            imageSource.refreshCachedImages(Uri.parse(folder.uri))
+        }
         onSelectedChange(emptySet())
         onSelectingChange(false)
         pendingDeleteRetry = failedForWrite.takeIf { it.isNotEmpty() }?.let(::PendingDeleteRetry)
@@ -284,10 +279,6 @@ fun ImageListScreen(
         if (snackbarResult == SnackbarResult.ActionPerformed && failedForWrite.isNotEmpty()) {
             onNeedsWriteGrant(folder)
         }
-    }
-
-    LaunchedEffect(folder.uri) {
-        imageEntries = loadImages(forceRebuild = false)
     }
 
     LaunchedEffect(pendingDest?.uri) {
@@ -329,7 +320,7 @@ fun ImageListScreen(
                     title = {
                         Text(
                             if (selecting) "${selected.size} selected"
-                            else folderRowTitle(folder, images.size),
+                            else folderRowTitle(folder, pagedImages.itemCount),
                         )
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
@@ -392,7 +383,9 @@ fun ImageListScreen(
                                         scope.launch {
                                             reloading = true
                                             try {
-                                                imageEntries = loadImages(forceRebuild = true)
+                                                withContext(Dispatchers.IO) {
+                                                    imageSource.refreshCachedImages(Uri.parse(folder.uri))
+                                                }
                                             } finally {
                                                 reloading = false
                                             }
@@ -405,7 +398,7 @@ fun ImageListScreen(
                             IconButton(
                                 onClick = {
                                     sortOrder = sortOrder.toggled()
-                                    if (images.isNotEmpty()) {
+                                    if (pagedImages.itemCount > 0) {
                                         scope.launch { gridState.scrollToItem(0) }
                                     }
                                 },
@@ -440,12 +433,12 @@ fun ImageListScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
-                    .pointerInput(images, selecting) {
+                    .pointerInput(folder.uri, selecting) {
                         var currentSelection = latestSelected
                         var select = true
                         val draggedUris = mutableSetOf<Uri>()
                         val onDragStart: (Offset) -> Unit = { position ->
-                            val uri = gridState.uriAt(position, images)
+                            val uri = gridState.uriAt(position)
                             if (uri != null) {
                                 currentSelection = latestSelected
                                 select = uri !in currentSelection
@@ -458,7 +451,7 @@ fun ImageListScreen(
                         }
                         val onDrag: (PointerInputChange, Offset) -> Unit = { change, _ ->
                             change.consume()
-                            val uri = gridState.uriAt(change.position, images)
+                            val uri = gridState.uriAt(change.position)
                             if (uri != null && draggedUris.add(uri)) {
                                 currentSelection = updateDraggedSelection<Uri>(currentSelection, uri, select)
                                 onSelectedChange(currentSelection)
@@ -481,49 +474,63 @@ fun ImageListScreen(
                         }
                     },
             ) {
-                itemsIndexed(images) { index, uri ->
-                    val isSelected = uri in selected
-                    Box(
-                        modifier = Modifier
-                            .padding(2.dp)
-                            .aspectRatio(previewAspectRatio)
-                            .background(Color.DarkGray)
-                            .clickable(
-                                onClick = {
-                                    if (selecting) {
-                                        onSelectedChange(
-                                            if (isSelected) selected - uri else selected + uri,
-                                        )
-                                    } else {
-                                        onImageClick(images, index)
-                                    }
-                                },
-                            ),
-                    ) {
-                        AsyncImage(
-                            model = uri,
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            alignment = WallpaperPositionAlignment(
-                                positionByUri[uri.toString()] ?: WallpaperPosition.centered(),
-                            ),
-                            modifier = Modifier.fillMaxSize(),
+                items(
+                    count = pagedImages.itemCount,
+                    key = pagedImages.itemKey { it.uri },
+                ) { index ->
+                    val entry = pagedImages[index]
+                    if (entry == null) {
+                        Box(
+                            modifier = Modifier
+                                .padding(2.dp)
+                                .aspectRatio(previewAspectRatio)
+                                .background(Color.DarkGray),
                         )
-                        if (isSelected) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .background(Color.Black.copy(alpha = 0.35f)),
+                    } else {
+                        val uri = entry.uri
+                        val isSelected = uri in selected
+                        Box(
+                            modifier = Modifier
+                                .padding(2.dp)
+                                .aspectRatio(previewAspectRatio)
+                                .background(Color.DarkGray)
+                                .clickable(
+                                    onClick = {
+                                        if (selecting) {
+                                            onSelectedChange(
+                                                if (isSelected) selected - uri else selected + uri,
+                                            )
+                                        } else {
+                                            onImageClick(uri, index, sortOrder)
+                                        }
+                                    },
+                                ),
+                        ) {
+                            AsyncImage(
+                                model = uri,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                alignment = WallpaperPositionAlignment(
+                                    positionByUri[uri.toString()] ?: WallpaperPosition.centered(),
+                                ),
+                                modifier = Modifier.fillMaxSize(),
                             )
-                            Icon(
-                                imageVector = Icons.Filled.CheckCircle,
-                                contentDescription = "Selected",
-                                tint = Color.White,
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .padding(6.dp)
-                                    .size(24.dp),
-                            )
+                            if (isSelected) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(Color.Black.copy(alpha = 0.35f)),
+                                )
+                                Icon(
+                                    imageVector = Icons.Filled.CheckCircle,
+                                    contentDescription = "Selected",
+                                    tint = Color.White,
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(6.dp)
+                                        .size(24.dp),
+                                )
+                            }
                         }
                     }
                 }
