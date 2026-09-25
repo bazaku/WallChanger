@@ -135,6 +135,7 @@ class DocumentFileImageSourceTest {
         val destFolder = Uri.parse("content://tree/dest")
         val keep = Uri.parse("content://tree/src/keep")
         val gone = Uri.parse("content://tree/src/gone")
+        val renamed = Uri.parse("content://tree/src/renamed")
         val destKeep = Uri.parse("content://tree/dest/keep")
         val destNew = Uri.parse("content://tree/dest/new")
         val dao = FakeFolderImageCacheDao()
@@ -165,11 +166,12 @@ class DocumentFileImageSourceTest {
             sourceFolder = sourceFolder,
             destFolder = destFolder,
             removedFromSource = listOf(gone),
-            addedToDest = listOf(destNew),
+            addedToSource = listOf(ImageEntry(renamed, 250L)),
+            addedToDest = listOf(ImageEntry(destNew, 300L)),
         )
 
         assertEquals(
-            listOf(keep),
+            listOf(keep, renamed),
             source.getCachedImages(sourceFolder),
         )
         assertEquals(
@@ -178,6 +180,49 @@ class DocumentFileImageSourceTest {
         )
         assertTrue(dao.get(sourceFolder.toString())!!.cachedAtMs > 1L)
         assertTrue(dao.get(destFolder.toString())!!.cachedAtMs > 1L)
+        assertEquals(
+            300L,
+            dao.getImages(destFolder.toString())
+                .single { it.imageUri == destNew.toString() }
+                .modifiedAtMs,
+        )
+        assertEquals(
+            250L,
+            dao.getImages(sourceFolder.toString())
+                .single { it.imageUri == renamed.toString() }
+                .modifiedAtMs,
+        )
+    }
+
+    @Test
+    fun applyMovedUris_emptyPatchLeavesExistingCachesUnchanged() = runBlocking {
+        val sourceFolder = Uri.parse("content://tree/src")
+        val destFolder = Uri.parse("content://tree/dest")
+        val sourceImage = Uri.parse("content://tree/src/image")
+        val destImage = Uri.parse("content://tree/dest/image")
+        val dao = FakeFolderImageCacheDao()
+        dao.put(FolderImageCache(sourceFolder.toString(), cachedAtMs = 1L))
+        dao.putImages(listOf(FolderImage(sourceFolder.toString(), sourceImage.toString(), 10L)))
+        dao.put(FolderImageCache(destFolder.toString(), cachedAtMs = 2L))
+        dao.putImages(listOf(FolderImage(destFolder.toString(), destImage.toString(), 20L)))
+        val source = DocumentFileImageSource(
+            RuntimeEnvironment.getApplication(), dao, refreshScope = refreshScope,
+        )
+        val sourceRowsBefore = dao.getImages(sourceFolder.toString())
+        val destRowsBefore = dao.getImages(destFolder.toString())
+
+        source.applyMovedUris(
+            sourceFolder = sourceFolder,
+            destFolder = destFolder,
+            removedFromSource = emptyList(),
+            addedToSource = emptyList(),
+            addedToDest = emptyList(),
+        )
+
+        assertEquals(sourceRowsBefore, dao.getImages(sourceFolder.toString()))
+        assertEquals(destRowsBefore, dao.getImages(destFolder.toString()))
+        assertEquals(1L, dao.get(sourceFolder.toString())!!.cachedAtMs)
+        assertEquals(2L, dao.get(destFolder.toString())!!.cachedAtMs)
     }
 
     @Test
@@ -199,7 +244,8 @@ class DocumentFileImageSourceTest {
             sourceFolder = sourceFolder,
             destFolder = destFolder,
             removedFromSource = emptyList(),
-            addedToDest = listOf(Uri.parse("content://tree/dest/new")),
+            addedToSource = emptyList(),
+            addedToDest = listOf(ImageEntry(Uri.parse("content://tree/dest/new"), 300L)),
         )
 
         assertTrue(dao.getImages(destFolder.toString()).isEmpty())

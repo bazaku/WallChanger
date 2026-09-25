@@ -22,6 +22,7 @@ data class MoveItemResult(
     val message: String,
     val failReason: MoveFailReason? = null,
     val writeFolder: Uri? = null,
+    val remainingSourceUri: Uri? = null,
 )
 
 data class MoveBatchResult(val items: List<MoveItemResult>) {
@@ -46,37 +47,84 @@ class ImageMover(
         // than once per image. A null result means the listing failed; moveOne then
         // falls back to per-image reads so the failure still surfaces per item.
         val destNames = listOrNull { documents.childDisplayNames(destFolder).toMutableSet() }
-        val sourceMeta = listOrNull { documents.childMeta(sourceFolder) }.orEmpty()
+        val sourceMeta = listOrNull { documents.childMeta(sourceFolder) }
+            .orEmpty()
+            .toMutableMap()
         for (image in images) {
             if (!coroutineContext.isActive) break
             items += moveOne(image, sourceFolder, destFolder, sourceMeta, destNames)
         }
         for (item in items) {
+            if (item.outcome == MoveOutcome.FAILED) {
+                val remainingSourceUri = item.remainingSourceUri ?: continue
+                if (lastWallpaperStore.get()?.toString() == item.sourceUri.toString()) {
+                    lastWallpaperStore.set(remainingSourceUri, sourceFolder.toString())
+                }
+                wallpaperPositionStore?.migrate(
+                    item.sourceUri,
+                    canonicalFolderDocumentUri(remainingSourceUri, sourceFolder),
+                    sourceFolder,
+                )
+                continue
+            }
             val destUri = item.destUri ?: continue
-            if (item.outcome == MoveOutcome.FAILED) continue
             if (lastWallpaperStore.get()?.toString() == item.sourceUri.toString()) {
                 lastWallpaperStore.set(destUri, destFolder.toString())
             }
             if (item.outcome == MoveOutcome.MOVED) {
                 wallpaperPositionStore?.migrate(
                     item.sourceUri,
-                    canonicalDestinationUri(destUri, destFolder),
+                    canonicalFolderDocumentUri(destUri, destFolder),
                     destFolder,
+                )
+            } else if (item.remainingSourceUri != null) {
+                wallpaperPositionStore?.migrate(
+                    item.sourceUri,
+                    canonicalFolderDocumentUri(item.remainingSourceUri, sourceFolder),
+                    sourceFolder,
                 )
             }
         }
-        imageSource.rebuildCache(sourceFolder)
-        imageSource.rebuildCache(destFolder)
+        val sourceUriReplacements = items.filter {
+            it.remainingSourceUri != null && it.remainingSourceUri != it.sourceUri
+        }
+        imageSource.applyMovedUris(
+            sourceFolder = sourceFolder,
+            destFolder = destFolder,
+            removedFromSource = items
+                .filter { it.outcome == MoveOutcome.MOVED }
+                .map(MoveItemResult::sourceUri) + sourceUriReplacements.map(MoveItemResult::sourceUri),
+            addedToSource = sourceUriReplacements.mapNotNull { item ->
+                item.remainingSourceUri?.let { uri ->
+                    ImageEntry(
+                        uri = canonicalFolderDocumentUri(uri, sourceFolder),
+                        modifiedAtMs = sourceMeta[item.sourceUri.toString()]?.modifiedAtMs,
+                    )
+                }
+            },
+            addedToDest = items
+                .filter {
+                    it.outcome == MoveOutcome.MOVED ||
+                        it.outcome == MoveOutcome.LEFTOVER_DUPLICATE
+                }
+                .mapNotNull { item ->
+                    val destUri = item.destUri ?: return@mapNotNull null
+                    ImageEntry(
+                        uri = canonicalFolderDocumentUri(destUri, destFolder),
+                        modifiedAtMs = sourceMeta[item.sourceUri.toString()]?.modifiedAtMs,
+                    )
+                },
+        )
         return MoveBatchResult(items)
     }
 
-    private fun canonicalDestinationUri(destinationUri: Uri, destinationFolder: Uri): Uri =
+    private fun canonicalFolderDocumentUri(documentUri: Uri, folderUri: Uri): Uri =
         runCatching {
             DocumentsContract.buildDocumentUriUsingTree(
-                destinationFolder,
-                DocumentsContract.getDocumentId(destinationUri),
+                folderUri,
+                DocumentsContract.getDocumentId(documentUri),
             )
-        }.getOrDefault(destinationUri)
+        }.getOrDefault(documentUri)
 
     private inline fun <T> listOrNull(block: () -> T): T? =
         try {
@@ -89,7 +137,7 @@ class ImageMover(
         image: Uri,
         sourceFolder: Uri,
         destFolder: Uri,
-        sourceMeta: Map<String, DocumentMeta>,
+        sourceMeta: MutableMap<String, DocumentMeta>,
         destNames: MutableSet<String>?,
     ): MoveItemResult {
         return try {
@@ -118,11 +166,11 @@ class ImageMover(
         image: Uri,
         sourceFolder: Uri,
         destFolder: Uri,
-        sourceMeta: Map<String, DocumentMeta>,
+        sourceMeta: MutableMap<String, DocumentMeta>,
         destNames: MutableSet<String>?,
     ): MoveItemResult {
         val meta = sourceMeta[image.toString()]
-            ?: documents.documentMeta(image)
+            ?: documents.documentMeta(image)?.also { sourceMeta[image.toString()] = it }
             ?: return MoveItemResult(
                 sourceUri = image,
                 destUri = null,
@@ -149,7 +197,28 @@ class ImageMover(
             }
             val canMove = !renameRequired || document != image
             if (canMove) {
-                val moved = documents.moveDocument(document, sourceFolder, destFolder)
+                val moved = try {
+                    documents.moveDocument(document, sourceFolder, destFolder)
+                } catch (e: SecurityException) {
+                    return MoveItemResult(
+                        sourceUri = image,
+                        destUri = null,
+                        outcome = MoveOutcome.FAILED,
+                        message = e.message ?: "Missing write access",
+                        failReason = MoveFailReason.MISSING_WRITE,
+                        writeFolder = sourceFolder,
+                        remainingSourceUri = document.takeIf { it != image },
+                    )
+                } catch (e: Exception) {
+                    return MoveItemResult(
+                        sourceUri = image,
+                        destUri = null,
+                        outcome = MoveOutcome.FAILED,
+                        message = e.message ?: "Move failed",
+                        failReason = MoveFailReason.IO,
+                        remainingSourceUri = document.takeIf { it != image },
+                    )
+                }
                 if (moved != null) {
                     return MoveItemResult(
                         sourceUri = image,
@@ -159,15 +228,37 @@ class ImageMover(
                     )
                 }
                 if (document != image) {
-                    val restored = documents.renameDocument(document, meta.displayName)
+                    val restored = try {
+                        documents.renameDocument(document, meta.displayName)
+                    } catch (e: SecurityException) {
+                        return MoveItemResult(
+                            sourceUri = image,
+                            destUri = null,
+                            outcome = MoveOutcome.FAILED,
+                            message = e.message ?: "Missing write access",
+                            failReason = MoveFailReason.MISSING_WRITE,
+                            writeFolder = sourceFolder,
+                            remainingSourceUri = document,
+                        )
+                    } catch (e: Exception) {
+                        return MoveItemResult(
+                            sourceUri = image,
+                            destUri = null,
+                            outcome = MoveOutcome.FAILED,
+                            message = e.message ?: "Move failed",
+                            failReason = MoveFailReason.IO,
+                            remainingSourceUri = document,
+                        )
+                    }
                     document = restored ?: document
                 }
             }
         }
-        return copyDelete(document, destFolder, meta, chosen)
+        return copyDelete(image, document, destFolder, meta, chosen)
     }
 
     private fun copyDelete(
+        sourceUri: Uri,
         image: Uri,
         destFolder: Uri,
         meta: DocumentMeta,
@@ -177,63 +268,69 @@ class ImageMover(
             documents.createDocument(destFolder, meta.mimeType, chosen)
         } catch (_: SecurityException) {
             return MoveItemResult(
-                sourceUri = image,
+                sourceUri = sourceUri,
                 destUri = null,
                 outcome = MoveOutcome.FAILED,
                 message = "Missing write access",
                 failReason = MoveFailReason.MISSING_WRITE,
                 writeFolder = destFolder,
+                remainingSourceUri = image.takeIf { it != sourceUri },
             )
         } ?: return MoveItemResult(
-            sourceUri = image,
+            sourceUri = sourceUri,
             destUri = null,
             outcome = MoveOutcome.FAILED,
             message = "Could not create file in destination",
             failReason = MoveFailReason.DEST_UNAVAILABLE,
+            remainingSourceUri = image.takeIf { it != sourceUri },
         )
         val copied = try {
             documents.copyBytes(image, created)
         } catch (_: SecurityException) {
             documents.deleteDocument(created)
             return MoveItemResult(
-                sourceUri = image,
+                sourceUri = sourceUri,
                 destUri = null,
                 outcome = MoveOutcome.FAILED,
                 message = "Missing write access",
                 failReason = MoveFailReason.MISSING_WRITE,
                 writeFolder = destFolder,
+                remainingSourceUri = image.takeIf { it != sourceUri },
             )
         }
         if (!copied) {
             documents.deleteDocument(created)
             return MoveItemResult(
-                sourceUri = image,
+                sourceUri = sourceUri,
                 destUri = null,
                 outcome = MoveOutcome.FAILED,
                 message = "Could not copy file",
                 failReason = MoveFailReason.IO,
+                remainingSourceUri = image.takeIf { it != sourceUri },
             )
         }
         val deleted = try {
             documents.deleteDocument(image)
         } catch (_: SecurityException) {
             return MoveItemResult(
-                sourceUri = image,
+                sourceUri = sourceUri,
                 destUri = created,
                 outcome = MoveOutcome.LEFTOVER_DUPLICATE,
                 message = "Copied but source could not be deleted",
+                remainingSourceUri = image.takeIf { it != sourceUri },
             )
         }
         if (!deleted) {
             return MoveItemResult(
-                sourceUri = image,
+                sourceUri = sourceUri,
                 destUri = created,
                 outcome = MoveOutcome.LEFTOVER_DUPLICATE,
                 message = "Copied but source could not be deleted",
+                remainingSourceUri = image.takeIf { it != sourceUri },
             )
         }
         return MoveItemResult(
-            sourceUri = image,
+            sourceUri = sourceUri,
             destUri = created,
             outcome = MoveOutcome.MOVED,
             message = "Moved",

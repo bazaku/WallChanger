@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -96,13 +97,15 @@ private class RecordingImageSource : ImageSource {
         sourceFolder: Uri,
         destFolder: Uri,
         removedFromSource: List<Uri>,
-        addedToDest: List<Uri>,
+        addedToSource: List<ImageEntry>,
+        addedToDest: List<ImageEntry>,
     ) {
         patches += MovedUrisPatch(
             sourceFolder.toString(),
             destFolder.toString(),
             removedFromSource,
             addedToDest,
+            addedToSource,
         )
     }
 }
@@ -139,18 +142,15 @@ private class FakeWallpaperPositionDao : WallpaperPositionDao {
         }
     }
 
-    override suspend fun deleteNotIn(folderUri: String, imageUris: List<String>) {
-        positions.entries.removeIf {
-            it.value.folderUri == folderUri && it.key !in imageUris
-        }
-    }
+    override suspend fun deleteMissingFromImageCache(folderUri: String) = Unit
 }
 
 private data class MovedUrisPatch(
     val sourceFolder: String,
     val destFolder: String,
     val removedFromSource: List<Uri>,
-    val addedToDest: List<Uri>,
+    val addedToDest: List<ImageEntry>,
+    val addedToSource: List<ImageEntry> = emptyList(),
 )
 
 @RunWith(RobolectricTestRunner::class)
@@ -274,6 +274,116 @@ class ImageMoverTest {
     }
 
     @Test
+    fun move_renameRestoreFailsAndDeleteFails_replacesSourceCacheUri() = runBlocking {
+        val source = Uri.parse("content://com.android.externalstorage.documents/tree/src")
+        val dest = Uri.parse("content://com.android.externalstorage.documents/tree/dest")
+        val image = Uri.parse("content://com.android.externalstorage.documents/document/photo")
+        val renamed = Uri.parse("content://com.android.externalstorage.documents/document/renamed")
+        val created = Uri.parse("content://com.android.externalstorage.documents/document/created")
+        val documents = FakeDocumentsGateway().apply {
+            destNames.add("photo.jpg")
+            renameResult = renamed
+            moveResult = null
+            createdUri = created
+            deleteSourceSucceeds = false
+            meta = DocumentMeta("photo.jpg", "image/jpeg", modifiedAtMs = 456L)
+        }
+        val images = RecordingImageSource()
+        val positionStore = WallpaperPositionStore(FakeWallpaperPositionDao())
+        positionStore.save(image, source, 0.3f, 0.7f)
+        val mover = ImageMover(
+            documents,
+            images,
+            LastWallpaperStore(RuntimeEnvironment.getApplication()),
+            positionStore,
+        )
+
+        val result = mover.move(listOf(image), source, dest)
+
+        assertEquals(MoveOutcome.LEFTOVER_DUPLICATE, result.items.single().outcome)
+        assertEquals(image, result.items.single().sourceUri)
+        assertEquals(renamed, result.items.single().remainingSourceUri)
+        assertEquals(
+            listOf(
+                MovedUrisPatch(
+                    sourceFolder = source.toString(),
+                    destFolder = dest.toString(),
+                    removedFromSource = listOf(image),
+                    addedToDest = listOf(
+                        ImageEntry(
+                            Uri.parse("content://com.android.externalstorage.documents/tree/dest/document/created"),
+                            456L,
+                        ),
+                    ),
+                    addedToSource = listOf(
+                        ImageEntry(
+                            Uri.parse("content://com.android.externalstorage.documents/tree/src/document/renamed"),
+                            456L,
+                        ),
+                    ),
+                ),
+            ),
+            images.patches,
+        )
+        assertNull(positionStore.get(image))
+        assertEquals(
+            0.3f,
+            positionStore.get(
+                Uri.parse("content://com.android.externalstorage.documents/tree/src/document/renamed"),
+            )!!.focalX,
+        )
+        assertEquals(
+            0.7f,
+            positionStore.get(
+                Uri.parse("content://com.android.externalstorage.documents/tree/src/document/renamed"),
+            )!!.focalY,
+        )
+    }
+
+    @Test
+    fun move_permissionFailureAfterRename_rekeysRemainingSource() = runBlocking {
+        val source = Uri.parse("content://com.android.externalstorage.documents/tree/src")
+        val dest = Uri.parse("content://com.android.externalstorage.documents/tree/dest")
+        val image = Uri.parse("content://com.android.externalstorage.documents/document/photo")
+        val renamed = Uri.parse("content://com.android.externalstorage.documents/document/renamed")
+        val documents = FakeDocumentsGateway().apply {
+            destNames.add("photo.jpg")
+            renameResult = renamed
+            moveThrows = SecurityException("write access was revoked")
+            meta = DocumentMeta("photo.jpg", "image/jpeg", modifiedAtMs = 789L)
+        }
+        val images = RecordingImageSource()
+        val store = LastWallpaperStore(RuntimeEnvironment.getApplication()).apply {
+            set(image, source.toString())
+        }
+        val mover = ImageMover(documents, images, store)
+
+        val result = mover.move(listOf(image), source, dest)
+
+        assertEquals(MoveOutcome.FAILED, result.items.single().outcome)
+        assertEquals(MoveFailReason.MISSING_WRITE, result.items.single().failReason)
+        assertEquals(renamed, result.items.single().remainingSourceUri)
+        assertEquals(renamed, store.get())
+        assertEquals(
+            listOf(
+                MovedUrisPatch(
+                    sourceFolder = source.toString(),
+                    destFolder = dest.toString(),
+                    removedFromSource = listOf(image),
+                    addedToDest = emptyList(),
+                    addedToSource = listOf(
+                        ImageEntry(
+                            Uri.parse("content://com.android.externalstorage.documents/tree/src/document/renamed"),
+                            789L,
+                        ),
+                    ),
+                ),
+            ),
+            images.patches,
+        )
+    }
+
+    @Test
     fun move_copyFails_doesNotDeleteSource_deletesIncompleteDest() = runBlocking {
         val documents = FakeDocumentsGateway().apply { copySucceeds = false }
         val (mover, _) = mover(documents)
@@ -298,19 +408,33 @@ class ImageMoverTest {
     }
 
     @Test
-    fun move_rebuildsSourceAndDestinationCaches() = runBlocking {
-        val destUri = Uri.parse("content://com.dest/created")
-        val documents = FakeDocumentsGateway().apply { createdUri = destUri }
+    fun move_patchesMovedUriAndCarriesItsTimestamp() = runBlocking {
+        val destUri = Uri.parse("content://com.dest/document/created")
+        val cachedDestUri = Uri.parse("content://com.dest/tree/dest/document/created")
+        val documents = FakeDocumentsGateway().apply {
+            createdUri = destUri
+            meta = DocumentMeta("photo.jpg", "image/jpeg", modifiedAtMs = 123L)
+        }
         val (mover, images) = mover(documents)
 
         mover.move(listOf(photo), sourceFolder, destFolder)
 
-        assertEquals(listOf(sourceFolder.toString(), destFolder.toString()), images.rebuilt)
-        assertTrue(images.patches.isEmpty())
+        assertTrue(images.rebuilt.isEmpty())
+        assertEquals(
+            listOf(
+                MovedUrisPatch(
+                    sourceFolder.toString(),
+                    destFolder.toString(),
+                    removedFromSource = listOf(photo),
+                    addedToDest = listOf(ImageEntry(cachedDestUri, 123L)),
+                ),
+            ),
+            images.patches,
+        )
     }
 
     @Test
-    fun move_leftoverDuplicate_rebuildsBothCaches() = runBlocking {
+    fun move_leftoverDuplicatePatchesDestinationButKeepsSource() = runBlocking {
         val destUri = Uri.parse("content://com.dest/created")
         val documents = FakeDocumentsGateway().apply {
             createdUri = destUri
@@ -320,8 +444,40 @@ class ImageMoverTest {
 
         mover.move(listOf(photo), sourceFolder, destFolder)
 
-        assertEquals(listOf(sourceFolder.toString(), destFolder.toString()), images.rebuilt)
-        assertTrue(images.patches.isEmpty())
+        assertTrue(images.rebuilt.isEmpty())
+        assertEquals(
+            listOf(
+                MovedUrisPatch(
+                    sourceFolder.toString(),
+                    destFolder.toString(),
+                    removedFromSource = emptyList(),
+                    addedToDest = listOf(ImageEntry(destUri, null)),
+                ),
+            ),
+            images.patches,
+        )
+    }
+
+    @Test
+    fun move_failedDoesNotChangeCachedUris() = runBlocking {
+        val documents = FakeDocumentsGateway().apply { copySucceeds = false }
+        val (mover, images) = mover(documents)
+
+        val result = mover.move(listOf(photo), sourceFolder, destFolder)
+
+        assertEquals(MoveOutcome.FAILED, result.items.single().outcome)
+        assertTrue(images.rebuilt.isEmpty())
+        assertEquals(
+            listOf(
+                MovedUrisPatch(
+                    sourceFolder.toString(),
+                    destFolder.toString(),
+                    removedFromSource = emptyList(),
+                    addedToDest = emptyList(),
+                ),
+            ),
+            images.patches,
+        )
     }
 
     @Test
@@ -329,8 +485,8 @@ class ImageMoverTest {
         val other = Uri.parse("content://com.src/document/other")
         val documents = FakeDocumentsGateway()
         documents.metaByUri = mapOf(
-            photo.toString() to DocumentMeta("photo.jpg", "image/jpeg"),
-            other.toString() to DocumentMeta("other.jpg", "image/jpeg"),
+            photo.toString() to DocumentMeta("photo.jpg", "image/jpeg", 10L),
+            other.toString() to DocumentMeta("other.jpg", "image/jpeg", 20L),
         )
         val store = LastWallpaperStore(RuntimeEnvironment.getApplication())
         store.set(photo, sourceFolder.toString())

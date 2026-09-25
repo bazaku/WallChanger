@@ -5,7 +5,11 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import java.io.IOException
 
-data class DocumentMeta(val displayName: String, val mimeType: String)
+data class DocumentMeta(
+    val displayName: String,
+    val mimeType: String,
+    val modifiedAtMs: Long? = null,
+)
 
 interface DocumentsGateway {
     fun authority(uri: Uri): String?
@@ -60,6 +64,7 @@ class AndroidDocumentsGateway(private val context: Context) : DocumentsGateway {
                 DocumentsContract.Document.COLUMN_DOCUMENT_ID,
                 DocumentsContract.Document.COLUMN_DISPLAY_NAME,
                 DocumentsContract.Document.COLUMN_MIME_TYPE,
+                DocumentsContract.Document.COLUMN_LAST_MODIFIED,
             ),
             null,
             null,
@@ -68,12 +73,18 @@ class AndroidDocumentsGateway(private val context: Context) : DocumentsGateway {
             val idIndex = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
             val nameIndex = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
             val mimeIndex = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
+            val modifiedIndex = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED)
             while (cursor.moveToNext()) {
                 val childId = cursor.getString(idIndex) ?: continue
                 val name = cursor.getString(nameIndex) ?: continue
                 val mime = cursor.getString(mimeIndex) ?: "image/*"
+                val modifiedAtMs = if (modifiedIndex >= 0 && !cursor.isNull(modifiedIndex)) {
+                    cursor.getLong(modifiedIndex)
+                } else {
+                    null
+                }
                 val childUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, childId)
-                metaByUri[childUri.toString()] = DocumentMeta(name, mime)
+                metaByUri[childUri.toString()] = DocumentMeta(name, mime, modifiedAtMs)
             }
         }
         return metaByUri
@@ -85,6 +96,7 @@ class AndroidDocumentsGateway(private val context: Context) : DocumentsGateway {
             arrayOf(
                 DocumentsContract.Document.COLUMN_DISPLAY_NAME,
                 DocumentsContract.Document.COLUMN_MIME_TYPE,
+                DocumentsContract.Document.COLUMN_LAST_MODIFIED,
             ),
             null,
             null,
@@ -93,9 +105,15 @@ class AndroidDocumentsGateway(private val context: Context) : DocumentsGateway {
             if (!cursor.moveToFirst()) return null
             val nameIndex = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
             val mimeIndex = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
+            val modifiedIndex = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED)
             val name = cursor.getString(nameIndex) ?: return null
             val mime = cursor.getString(mimeIndex) ?: "image/*"
-            return DocumentMeta(name, mime)
+            val modifiedAtMs = if (modifiedIndex >= 0 && !cursor.isNull(modifiedIndex)) {
+                cursor.getLong(modifiedIndex)
+            } else {
+                null
+            }
+            return DocumentMeta(name, mime, modifiedAtMs)
         }
         return null
     }

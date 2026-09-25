@@ -40,7 +40,8 @@ private class FakeImageSource(private val imagesByFolder: Map<String, List<Uri>>
         sourceFolder: Uri,
         destFolder: Uri,
         removedFromSource: List<Uri>,
-        addedToDest: List<Uri>,
+        addedToSource: List<ImageEntry>,
+        addedToDest: List<ImageEntry>,
     ) = Unit
 }
 

@@ -31,7 +31,8 @@ interface ImageSource {
         sourceFolder: Uri,
         destFolder: Uri,
         removedFromSource: List<Uri>,
-        addedToDest: List<Uri>,
+        addedToSource: List<ImageEntry>,
+        addedToDest: List<ImageEntry>,
     )
 }
 
@@ -119,13 +120,14 @@ class DocumentFileImageSource(
         sourceFolder: Uri,
         destFolder: Uri,
         removedFromSource: List<Uri>,
-        addedToDest: List<Uri>,
+        addedToSource: List<ImageEntry>,
+        addedToDest: List<ImageEntry>,
     ) {
-        patchOrRebuild(sourceFolder, remove = removedFromSource, add = emptyList())
+        patchOrRebuild(sourceFolder, remove = removedFromSource, add = addedToSource)
         patchOrRebuild(destFolder, remove = emptyList(), add = addedToDest)
     }
 
-    private suspend fun patchOrRebuild(folderUri: Uri, remove: List<Uri>, add: List<Uri>) {
+    private suspend fun patchOrRebuild(folderUri: Uri, remove: List<Uri>, add: List<ImageEntry>) {
         folderLock(folderUri).withLock {
             val cached = cacheDao.get(folderUri.toString())
             if (cached == null) {
@@ -141,10 +143,14 @@ class DocumentFileImageSource(
             }
             if (add.isNotEmpty()) {
                 cacheDao.putImages(
-                    add.map { uri -> FolderImage(folder, uri.toString(), modifiedAtMs = null) },
+                    add.map { entry ->
+                        FolderImage(folder, entry.uri.toString(), entry.modifiedAtMs)
+                    },
                 )
             }
-            cacheDao.put(cached.copy(cachedAtMs = System.currentTimeMillis()))
+            if (removeUris.isNotEmpty() || add.isNotEmpty()) {
+                cacheDao.put(cached.copy(cachedAtMs = System.currentTimeMillis()))
+            }
         }
     }
 
