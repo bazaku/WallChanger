@@ -4,6 +4,7 @@ import androidx.compose.ui.BiasAlignment
 import android.net.Uri
 import com.bazaku.wallchanger.data.WatchedFolder
 import com.bazaku.wallchanger.wallpaper.ImageEntry
+import com.bazaku.wallchanger.wallpaper.newestImageEntry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test

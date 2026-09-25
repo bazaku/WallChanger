@@ -47,6 +47,17 @@ private class FakeFolderImageCacheDao : FolderImageCacheDao {
         return images[folderUri].orEmpty()
     }
 
+    override suspend fun countImages(folderUri: String): Int = images[folderUri].orEmpty().size
+
+    override suspend fun getNewestImage(folderUri: String): FolderImage? =
+        newestImageEntry(
+            images[folderUri].orEmpty().map { image ->
+                ImageEntry(Uri.parse(image.imageUri), image.modifiedAtMs)
+            },
+        )?.let { entry ->
+            FolderImage(folderUri, entry.uri.toString(), entry.modifiedAtMs)
+        }
+
     override suspend fun hasImages(folderUri: String): Boolean =
         images[folderUri].orEmpty().isNotEmpty()
 
@@ -104,6 +115,56 @@ class DocumentFileImageSourceTest {
 
         assertTrue(source.hasCachedImages(populatedFolder))
         assertFalse(source.hasCachedImages(emptyFolder))
+        assertEquals(0, dao.imageRowsRead)
+    }
+
+    @Test
+    fun cachedSummaryQueries_returnCountAndNewestEntryWithoutLoadingRows() = runBlocking {
+        val populatedFolder = Uri.parse("content://tree/populated-summary")
+        val emptyFolder = Uri.parse("content://tree/empty-summary")
+        val newest = ImageEntry(Uri.parse("content://images/newest"), 300L)
+        val dao = FakeFolderImageCacheDao()
+        dao.put(FolderImageCache(populatedFolder.toString(), System.currentTimeMillis()))
+        dao.put(
+            FolderImageCache(
+                emptyFolder.toString(),
+                System.currentTimeMillis(),
+            ),
+        )
+        dao.putImages(
+            listOf(
+                FolderImage(populatedFolder.toString(), "content://images/oldest", 100L),
+                FolderImage(populatedFolder.toString(), "content://images/unknown", null),
+                FolderImage(populatedFolder.toString(), newest.uri.toString(), newest.modifiedAtMs),
+            ),
+        )
+        val source = DocumentFileImageSource(
+            RuntimeEnvironment.getApplication(), dao, refreshScope = refreshScope,
+        )
+
+        assertEquals(3, source.getCachedImageCount(populatedFolder))
+        assertEquals(newest, source.getCachedCoverImageEntry(populatedFolder))
+        assertEquals(0, source.getCachedImageCount(emptyFolder))
+        assertEquals(null, source.getCachedCoverImageEntry(emptyFolder))
+        assertEquals(0, dao.imageRowsRead)
+    }
+
+    @Test
+    fun summaryQueries_missingCacheRebuildBeforeReturningValues() = runBlocking {
+        val folderUri = Uri.parse(
+            "content://com.android.externalstorage.documents/tree/primary%3ASummaryMissing",
+        )
+        val scanCount = AtomicInteger()
+        val dao = FakeFolderImageCacheDao()
+        val source = DocumentFileImageSource(
+            blockingQueryContext { scanCount.incrementAndGet() },
+            dao,
+            refreshScope = refreshScope,
+        )
+
+        assertEquals(0, source.getCachedImageCount(folderUri))
+        assertEquals(null, source.getCachedCoverImageEntry(folderUri))
+        assertEquals(1, scanCount.get())
         assertEquals(0, dao.imageRowsRead)
     }
 
@@ -280,7 +341,7 @@ class DocumentFileImageSourceTest {
     }
 
     @Test
-    fun staleReads_shareOneBackgroundRefresh_andExplicitRebuildJoinsIt() = runBlocking {
+    fun staleSummaryReads_shareOneBackgroundRefresh_andExplicitRebuildJoinsIt() = runBlocking {
         val folderUri = Uri.parse(
             "content://com.android.externalstorage.documents/tree/primary%3AStale",
         )
@@ -306,8 +367,9 @@ class DocumentFileImageSourceTest {
         }
         val source = DocumentFileImageSource(context, dao, refreshScope = refreshScope)
 
-        assertEquals(listOf(oldImage), source.getCachedImages(folderUri))
-        assertEquals(listOf(oldImage), source.getCachedImages(folderUri))
+        assertEquals(1, source.getCachedImageCount(folderUri))
+        assertEquals(ImageEntry(oldImage, null), source.getCachedCoverImageEntry(folderUri))
+        assertEquals(1, source.getCachedImageCount(folderUri))
         assertTrue(scanStarted.await(1, TimeUnit.SECONDS))
 
         val rebuilt = async { source.rebuildCache(folderUri) }

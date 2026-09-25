@@ -20,9 +20,12 @@ import java.util.concurrent.ConcurrentHashMap
 interface ImageSource {
     fun listImages(folderUri: Uri): List<Uri>
     suspend fun getCachedImages(folderUri: Uri): List<Uri>
+    suspend fun getCachedImageCount(folderUri: Uri): Int = getCachedImages(folderUri).size
     suspend fun hasCachedImages(folderUri: Uri): Boolean
     suspend fun getCachedImageEntries(folderUri: Uri): List<ImageEntry> =
         getCachedImages(folderUri).map { ImageEntry(it, null) }
+    suspend fun getCachedCoverImageEntry(folderUri: Uri): ImageEntry? =
+        newestImageEntry(getCachedImageEntries(folderUri))
     suspend fun pickRandomImage(folderUri: Uri): Uri?
     suspend fun rebuildCache(folderUri: Uri): List<Uri>
     suspend fun rebuildCacheEntries(folderUri: Uri): List<ImageEntry> =
@@ -40,6 +43,12 @@ data class ImageEntry(
     val uri: Uri,
     val modifiedAtMs: Long?,
 )
+
+internal fun newestImageEntry(entries: List<ImageEntry>): ImageEntry? =
+    entries.maxWithOrNull(
+        compareBy<ImageEntry> { it.modifiedAtMs ?: Long.MIN_VALUE }
+            .thenBy { it.uri.toString() },
+    )
 
 class DocumentFileImageSource(
     private val context: Context,
@@ -63,14 +72,21 @@ class DocumentFileImageSource(
         return getCachedImageEntries(folderUri).map(ImageEntry::uri)
     }
 
+    override suspend fun getCachedImageCount(folderUri: Uri): Int {
+        val folder = folderUri.toString()
+        val cached = cacheDao.get(folder) ?: return refreshCache(folderUri).size
+        val count = cacheDao.countImages(folder)
+        if (needsRefresh(cached, count > 0)) {
+            refreshInBackground(folderUri)
+        }
+        return count
+    }
+
     override suspend fun hasCachedImages(folderUri: Uri): Boolean {
         val folder = folderUri.toString()
         val cached = cacheDao.get(folder) ?: return refreshCache(folderUri).isNotEmpty()
         val hasImages = cacheDao.hasImages(folder)
-        val needsRefresh =
-            System.currentTimeMillis() - cached.cachedAtMs >= CACHE_TTL_MS ||
-                (hasImages && !cached.imageMetadataComplete)
-        if (needsRefresh) {
+        if (needsRefresh(cached, hasImages)) {
             refreshInBackground(folderUri)
         }
         return hasImages
@@ -82,16 +98,23 @@ class DocumentFileImageSource(
             val entries = cacheDao.getImages(folderUri.toString()).map { image ->
                 ImageEntry(Uri.parse(image.imageUri), image.modifiedAtMs)
             }
-            val needsRefresh =
-                System.currentTimeMillis() - cached.cachedAtMs >= CACHE_TTL_MS ||
-                    (entries.isNotEmpty() && !cached.imageMetadataComplete)
-            if (needsRefresh) {
+            if (needsRefresh(cached, entries.isNotEmpty())) {
                 refreshInBackground(folderUri)
             }
             entries
         } else {
             refreshCache(folderUri)
         }
+    }
+
+    override suspend fun getCachedCoverImageEntry(folderUri: Uri): ImageEntry? {
+        val folder = folderUri.toString()
+        val cached = cacheDao.get(folder) ?: return newestImageEntry(refreshCache(folderUri))
+        val image = cacheDao.getNewestImage(folder)
+        if (needsRefresh(cached, image != null)) {
+            refreshInBackground(folderUri)
+        }
+        return image?.let { ImageEntry(Uri.parse(it.imageUri), it.modifiedAtMs) }
     }
 
     override suspend fun pickRandomImage(folderUri: Uri): Uri? {
@@ -101,10 +124,7 @@ class DocumentFileImageSource(
             return images.randomOrNull()?.uri
         }
         val entries = cacheDao.pickRandomImage(folderUri.toString())
-        val needsRefresh =
-            System.currentTimeMillis() - cached.cachedAtMs >= CACHE_TTL_MS ||
-                (!cached.imageMetadataComplete && entries != null)
-        if (needsRefresh) {
+        if (needsRefresh(cached, entries != null)) {
             refreshInBackground(folderUri)
         }
         return entries?.let(Uri::parse)
@@ -157,6 +177,10 @@ class DocumentFileImageSource(
     private suspend fun refreshCache(folderUri: Uri): List<ImageEntry> {
         return startRefresh(folderUri).await()
     }
+
+    private fun needsRefresh(cache: FolderImageCache, hasImages: Boolean): Boolean =
+        System.currentTimeMillis() - cache.cachedAtMs >= CACHE_TTL_MS ||
+            (hasImages && !cache.imageMetadataComplete)
 
     private fun refreshInBackground(folderUri: Uri) {
         val refresh = startRefresh(folderUri)

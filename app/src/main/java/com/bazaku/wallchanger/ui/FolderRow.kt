@@ -39,7 +39,6 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.bazaku.wallchanger.data.WatchedFolder
 import com.bazaku.wallchanger.data.activeDays
-import com.bazaku.wallchanger.wallpaper.ImageEntry
 import com.bazaku.wallchanger.wallpaper.ImageSource
 import java.text.NumberFormat
 import java.time.DayOfWeek
@@ -50,18 +49,18 @@ import kotlinx.coroutines.withContext
 @Composable
 fun FolderRow(
     folder: WatchedFolder,
+    imageCount: Int,
     imageSource: ImageSource,
     isCurrent: Boolean,
     onToggle: (Boolean) -> Unit,
     onRemove: () -> Unit,
     onClick: () -> Unit,
 ) {
-    val cachedImages by produceState(initialValue = emptyList<ImageEntry>(), folder.uri, imageSource) {
+    val previewImageUri by produceState<Uri?>(null, folder.uri, imageSource) {
         value = withContext(Dispatchers.IO) {
-            imageSource.getCachedImageEntries(Uri.parse(folder.uri))
+            imageSource.getCachedCoverImageEntry(Uri.parse(folder.uri))?.uri
         }
     }
-    val previewImageUri = newestImageEntry(cachedImages)?.uri
     // Not rememberSwipeToDismissBoxState: it saves the dismissed value under the LazyColumn item
     // key, so an undone row would return anchored off-screen with its gestures disabled.
     val positionalThreshold = SwipeToDismissBoxDefaults.positionalThreshold
@@ -137,7 +136,7 @@ fun FolderRow(
             ) {
                 Column(modifier = Modifier.padding(end = 8.dp)) {
                     Text(
-                        folderRowTitle(folder, cachedImages.size),
+                        folderRowTitle(folder, imageCount),
                     )
                     folderRowSubtitle(folder)?.let { subtitle ->
                         Text(
@@ -155,12 +154,6 @@ fun FolderRow(
 }
 
 internal fun folderRowImageAlignment(): BiasAlignment = BiasAlignment(0f, -0.5f)
-
-internal fun newestImageEntry(entries: List<ImageEntry>): ImageEntry? =
-    entries.maxWithOrNull(
-        compareBy<ImageEntry> { it.modifiedAtMs ?: Long.MIN_VALUE }
-            .thenBy { it.uri.toString() },
-    )
 
 internal fun isCurrentWallpaperFolder(folderUri: String, currentFolderUri: String?): Boolean =
     currentFolderUri != null && folderUri == currentFolderUri

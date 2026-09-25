@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -88,6 +89,42 @@ class FolderDaoTest {
         dao.setWeight("content://a", 3)
 
         assertEquals(3, dao.observeAll().first()[0].weight)
+    }
+
+    @Test
+    fun imageCountAndNewestImage_queriesReturnCountAndNewestEntry() = runBlocking {
+        val populatedFolder = "content://folder/populated"
+        val emptyFolder = "content://folder/empty"
+        val older = FolderImage(populatedFolder, "content://images/older", 100L)
+        val newest = FolderImage(populatedFolder, "content://images/newest", 300L)
+        imageDao.putImages(
+            listOf(
+                older,
+                FolderImage(populatedFolder, "content://images/unknown", null),
+                newest,
+            ),
+        )
+
+        assertEquals(3, imageDao.countImages(populatedFolder))
+        assertEquals(newest, imageDao.getNewestImage(populatedFolder))
+        assertEquals(0, imageDao.countImages("content://folder/without-rows"))
+        assertNull(imageDao.getNewestImage("content://folder/without-rows"))
+        assertEquals(0, imageDao.countImages(emptyFolder))
+        assertNull(imageDao.getNewestImage(emptyFolder))
+    }
+
+    @Test
+    fun newestImage_nullModificationTimesUseUriTieBreaker() = runBlocking {
+        val folder = "content://folder/null-modified"
+        val expected = FolderImage(folder, "content://images/z", null)
+        imageDao.putImages(
+            listOf(
+                FolderImage(folder, "content://images/a", Long.MIN_VALUE),
+                expected,
+            ),
+        )
+
+        assertEquals(expected, imageDao.getNewestImage(folder))
     }
 
     @Test

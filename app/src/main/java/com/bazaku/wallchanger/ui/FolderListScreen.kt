@@ -277,7 +277,7 @@ private fun FolderListContent(
     val imageCounts by produceState<Map<String, Int>?>(initialValue = null, folders) {
         val imageCounts = withContext(Dispatchers.IO) {
             folders.associate { folder ->
-                folder.uri to imageSource.getCachedImages(Uri.parse(folder.uri)).size
+                folder.uri to imageSource.getCachedImageCount(Uri.parse(folder.uri))
             }
         }
         value = imageCounts
@@ -366,6 +366,7 @@ private fun FolderListContent(
                 items(visibleFolders(folders, pendingRemoval, emptyFolders.orEmpty()), key = { it.uri }) { folder ->
                     FolderRow(
                         folder = folder,
+                        imageCount = imageCounts?.get(folder.uri) ?: 0,
                         imageSource = imageSource,
                         isCurrent = isCurrentWallpaperFolder(folder.uri, currentFolderUri),
                         onToggle = { enabled -> viewModel.setEnabled(Uri.parse(folder.uri), enabled) },
