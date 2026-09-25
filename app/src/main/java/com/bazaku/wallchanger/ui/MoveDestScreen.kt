@@ -119,12 +119,11 @@ private fun MoveDestFolderCell(
     imageSource: ImageSource,
     onClick: () -> Unit,
 ) {
-    val cachedImages by produceState(initialValue = emptyList<Uri>(), folder.uri, imageSource) {
+    val previewImageUri by produceState<Uri?>(null, folder.uri, imageSource) {
         value = withContext(Dispatchers.IO) {
-            imageSource.getCachedImages(Uri.parse(folder.uri))
+            imageSource.getCachedCoverImageEntry(Uri.parse(folder.uri))?.uri
         }
     }
-    val previewImageUri = cachedImages.lastOrNull()
     Box(
         modifier = Modifier
             .padding(2.dp)
@@ -136,6 +135,7 @@ private fun MoveDestFolderCell(
             model = previewImageUri,
             contentDescription = folder.displayName,
             contentScale = ContentScale.Crop,
+            alignment = folderRowImageAlignment(),
             modifier = Modifier.fillMaxSize(),
         )
         Text(
