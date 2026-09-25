@@ -6,8 +6,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.CenterFocusStrong
+import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -93,7 +93,7 @@ fun WallpaparPreviewScreen(
                         },
                     ) {
                         Icon(
-                            Icons.Filled.Refresh,
+                            Icons.Filled.Shuffle,
                             contentDescription = if (liveWallpaperActive) {
                                 "Change wallpaper now"
                             } else {
@@ -109,7 +109,7 @@ fun WallpaparPreviewScreen(
                             onEditPosition(imageUri, folderUri)
                         },
                     ) {
-                        Icon(Icons.Filled.Edit, contentDescription = "Adjust wallpaper position")
+                        Icon(Icons.Filled.CenterFocusStrong, contentDescription = "Adjust wallpaper position")
                     }
                 }
             )

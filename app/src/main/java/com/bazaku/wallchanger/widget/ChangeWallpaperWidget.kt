@@ -38,7 +38,7 @@ class ChangeWallpaperWidget : GlanceAppWidget() {
                 contentAlignment = Alignment.Center,
             ) {
                 Image(
-                    provider = ImageProvider(R.drawable.ic_refresh),
+                    provider = ImageProvider(R.drawable.ic_shuffle),
                     contentDescription = if (liveWallpaperActive) {
                         "Change wallpaper now"
                     } else {

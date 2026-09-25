@@ -15,8 +15,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.CreateNewFolder
+import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -345,11 +345,11 @@ private fun FolderListContent(
                                 }
                             }
                         }) {
-                            Icon(Icons.Filled.Refresh, contentDescription = "Change wallpaper now")
+                            Icon(Icons.Filled.Shuffle, contentDescription = "Change wallpaper now")
                         }
                     }
                     IconButton(onClick = { pickFolderLauncher.launch(null) }) {
-                        Icon(Icons.Filled.Add, contentDescription = "Add folder")
+                        Icon(Icons.Filled.CreateNewFolder, contentDescription = "Add folder")
                     }
                 },
             )

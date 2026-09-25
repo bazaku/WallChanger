@@ -14,10 +14,10 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CenterFocusStrong
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -173,7 +173,7 @@ fun FullscreenImageScreen(
         ) {
             if (adjusting) {
                 IconButton(onClick = { draftPosition = WallpaperPosition.centered() }) {
-                    Icon(Icons.Filled.Refresh, contentDescription = "Reset position", tint = Color.White)
+                    Icon(Icons.Filled.RestartAlt, contentDescription = "Reset position", tint = Color.White)
                 }
                 IconButton(
                     onClick = ::finishAdjustment,
@@ -200,7 +200,7 @@ fun FullscreenImageScreen(
                         adjusting = true
                     },
                 ) {
-                    Icon(Icons.Filled.Edit, contentDescription = "Adjust wallpaper position", tint = Color.White)
+                    Icon(Icons.Filled.CenterFocusStrong, contentDescription = "Adjust wallpaper position", tint = Color.White)
                 }
             }
         }

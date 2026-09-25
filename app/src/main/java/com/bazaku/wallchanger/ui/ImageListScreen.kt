@@ -17,11 +17,13 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.DriveFileMove
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.EventRepeat
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -29,7 +31,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -352,7 +353,17 @@ fun ImageListScreen(
                     },
                     actions = {
                         if (selecting) {
-                            TextButton(
+                            IconButton(
+                                onClick = { showDeleteConfirmation = true },
+                                enabled = moveActionEnabled(selected.size) && !moving,
+                            ) {
+                                Icon(
+                                    Icons.Filled.Delete,
+                                    contentDescription = "Delete selected images",
+                                    tint = androidx.compose.material3.MaterialTheme.colorScheme.error,
+                                )
+                            }
+                            IconButton(
                                 onClick = {
                                     if (moveDestinations(folders, folder.uri).isEmpty()) {
                                         showEmptyDestDialog = true
@@ -361,20 +372,11 @@ fun ImageListScreen(
                                     }
                                 },
                                 enabled = moveActionEnabled(selected.size) && !moving,
-                                colors = ButtonDefaults.textButtonColors(
-                                    contentColor = LocalContentColor.current,
-                                ),
                             ) {
-                                Text("Move")
-                            }
-                            TextButton(
-                                onClick = { showDeleteConfirmation = true },
-                                enabled = moveActionEnabled(selected.size) && !moving,
-                                colors = ButtonDefaults.textButtonColors(
-                                    contentColor = androidx.compose.material3.MaterialTheme.colorScheme.error,
-                                ),
-                            ) {
-                                Text("Delete")
+                                Icon(
+                                    Icons.AutoMirrored.Filled.DriveFileMove,
+                                    contentDescription = "Move selected images",
+                                )
                             }
                         } else {
                             if (reloading) {
@@ -422,10 +424,10 @@ fun ImageListScreen(
                                 )
                             }
                             IconButton(onClick = { showScheduleDialog = true }) {
-                                Icon(Icons.Filled.DateRange, contentDescription = "Schedule")
+                                Icon(Icons.Filled.EventRepeat, contentDescription = "Schedule")
                             }
                             IconButton(onClick = { showWeightDialog = true }) {
-                                Icon(Icons.Filled.Star, contentDescription = "Weight")
+                                Icon(Icons.Filled.Tune, contentDescription = "Weight")
                             }
                         }
                     },
