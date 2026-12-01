@@ -499,26 +499,29 @@ class ImageMoverTest {
     }
 
     @Test
-    fun move_migratesPositionToTreeUriWhenProviderReturnsDirectUri() = runBlocking {
+    fun move_migratesPositionAndCurrentWallpaperToDestinationTree() = runBlocking {
         val source = Uri.parse("content://com.src/tree/source")
-        val dest = Uri.parse("content://com.dest/tree/dest")
+        val dest = Uri.parse("content://com.src/tree/dest")
         val image = Uri.parse("content://com.src/tree/source/document/photo")
-        val providerReturned = Uri.parse("content://com.dest/document/photo")
-        val expected = Uri.parse("content://com.dest/tree/dest/document/photo")
+        val providerReturned = Uri.parse("content://com.src/tree/source/document/photo")
+        val expected = Uri.parse("content://com.src/tree/dest/document/photo")
         val documents = FakeDocumentsGateway().apply {
-            createdUri = providerReturned
+            moveResult = providerReturned
         }
         val positionStore = WallpaperPositionStore(FakeWallpaperPositionDao())
         positionStore.save(image, source, 0.2f, 0.8f)
+        val store = LastWallpaperStore(RuntimeEnvironment.getApplication())
+        store.set(image, source.toString())
         val mover = ImageMover(
             documents,
             RecordingImageSource(),
-            LastWallpaperStore(RuntimeEnvironment.getApplication()),
+            store,
             positionStore,
         )
 
         mover.move(listOf(image), source, dest)
 
+        assertEquals(expected, store.get())
         assertEquals(null, positionStore.get(image))
         assertEquals(0.2f, positionStore.get(expected)!!.focalX)
         assertEquals(0.8f, positionStore.get(expected)!!.focalY)
