@@ -108,6 +108,7 @@ class WallChangerWallpaperService : WallpaperService() {
 
         override fun onCreate(surfaceHolder: SurfaceHolder) {
             super.onCreate(surfaceHolder)
+            if (isPreview) return
             if (!receiverRegistered) {
                 registerReceiver(
                     userPresentReceiver,
@@ -160,7 +161,7 @@ class WallChangerWallpaperService : WallpaperService() {
             rotateRequestListener?.let { lastWallpaperStore.unregisterRotateRequestListener(it) }
             wallpaperReloadListener?.let { lastWallpaperStore.unregisterWallpaperReloadListener(it) }
             settingsChangeListener?.let { wallpaperSettings.unregisterChangeListener(it) }
-            hourlyScheduler.cancel()
+            if (!isPreview) hourlyScheduler.cancel()
             scope.cancel()
             super.onDestroy()
         }
@@ -196,7 +197,7 @@ class WallChangerWallpaperService : WallpaperService() {
                 calculateSampledBitmapLuminance(bitmap)
             }
             currentOverallLuminance = luminance?.average?.toFloat()
-            luminance?.let {
+            if (!isPreview && luminance != null) {
                 lastWallpaperStore.setSampledLuminance(uri, luminance)
             }
             updateColors(bitmap)
@@ -211,7 +212,7 @@ class WallChangerWallpaperService : WallpaperService() {
                 val position = withContext(Dispatchers.IO) {
                     wallpaperPositionStore.get(next.imageUri)
                 }
-                lastWallpaperStore.set(next.imageUri, next.folderUri)
+                if (!isPreview) lastWallpaperStore.set(next.imageUri, next.folderUri)
                 val nextBitmap = withContext(Dispatchers.IO) {
                     BitmapCropUtil.decodeCroppedBitmap(
                         this@WallChangerWallpaperService,
@@ -225,7 +226,7 @@ class WallChangerWallpaperService : WallpaperService() {
                     calculateSampledBitmapLuminance(nextBitmap)
                 }
                 currentOverallLuminance = luminance?.average?.toFloat()
-                luminance?.let {
+                if (!isPreview && luminance != null) {
                     lastWallpaperStore.setSampledLuminance(next.imageUri, luminance)
                 }
                 updateColors(nextBitmap)
@@ -237,7 +238,7 @@ class WallChangerWallpaperService : WallpaperService() {
                 }
                 currentBitmap = nextBitmap
             } finally {
-                hourlyScheduler.sync(wallpaperSettings.wallpaperChangeInterval.durationMs)
+                if (!isPreview) hourlyScheduler.sync(wallpaperSettings.wallpaperChangeInterval.durationMs)
             }
         }
 
