@@ -29,6 +29,7 @@ import com.bazaku.wallchanger.wallpaper.calculateSampledBitmapLuminance
 import com.bazaku.wallchanger.wallpaper.shouldApplyWallpaperDim
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
@@ -52,6 +53,7 @@ class WallChangerWallpaperService : WallpaperService() {
         private val wallpaperSettings = appContainer.wallpaperSettingsStore
         private val wallpaperUpdater = appContainer.wallpaperUpdater
 
+        private var surfaceInitialization: Job? = null
         private var currentBitmap: Bitmap? = null
         private var currentColors: WallpaperColors? = null
         private var currentOverallLuminance: Float? = null
@@ -129,13 +131,19 @@ class WallChangerWallpaperService : WallpaperService() {
                 currentBitmap?.let { drawStatic(it) }
             }
 
-            lastWallpaperStore.get()?.let { uri -> drawExisting(uri) }
             hourlyScheduler.sync(wallpaperSettings.wallpaperChangeInterval.durationMs)
         }
 
-        override fun onSurfaceCreated(holder: SurfaceHolder) {
-            super.onSurfaceCreated(holder)
-            currentBitmap?.let { drawStatic(it) }
+        override fun onSurfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+            super.onSurfaceChanged(holder, format, width, height)
+            if (width <= 0 || height <= 0) return
+            val bitmap = currentBitmap
+            if (bitmap != null) {
+                drawStatic(bitmap)
+            } else if (surfaceInitialization?.isActive != true) {
+                surfaceInitialization = lastWallpaperStore.get()?.let(::drawExisting)
+                    ?: rotate(animate = false)
+            }
         }
 
         override fun onSurfaceRedrawNeeded(holder: SurfaceHolder) {
@@ -168,72 +176,68 @@ class WallChangerWallpaperService : WallpaperService() {
             notifyColorsChanged()
         }
 
-        private fun drawExisting(uri: Uri) {
-            scope.launch {
+        private fun drawExisting(uri: Uri): Job = scope.launch {
+            val frame = surfaceHolder.surfaceFrame
+            if (frame.width() <= 0 || frame.height() <= 0) return@launch
+            val position = withContext(Dispatchers.IO) {
+                wallpaperPositionStore.get(uri)
+            }
+            val bitmap = withContext(Dispatchers.IO) {
+                BitmapCropUtil.decodeCroppedBitmap(
+                    this@WallChangerWallpaperService,
+                    uri,
+                    frame.width(),
+                    frame.height(),
+                    position,
+                )
+            } ?: return@launch
+            currentBitmap = bitmap
+            val luminance = withContext(Dispatchers.Default) {
+                calculateSampledBitmapLuminance(bitmap)
+            }
+            currentOverallLuminance = luminance?.average?.toFloat()
+            luminance?.let {
+                lastWallpaperStore.setSampledLuminance(uri, luminance)
+            }
+            updateColors(bitmap)
+            drawStatic(bitmap)
+        }
+
+        private fun rotate(animate: Boolean = true): Job = scope.launch {
+            try {
+                val next = wallpaperUpdater.pickNext() ?: return@launch
                 val frame = surfaceHolder.surfaceFrame
                 if (frame.width() <= 0 || frame.height() <= 0) return@launch
                 val position = withContext(Dispatchers.IO) {
-                    wallpaperPositionStore.get(uri)
+                    wallpaperPositionStore.get(next.imageUri)
                 }
-                val bitmap = withContext(Dispatchers.IO) {
+                lastWallpaperStore.set(next.imageUri, next.folderUri)
+                val nextBitmap = withContext(Dispatchers.IO) {
                     BitmapCropUtil.decodeCroppedBitmap(
                         this@WallChangerWallpaperService,
-                        uri,
+                        next.imageUri,
                         frame.width(),
                         frame.height(),
                         position,
                     )
                 } ?: return@launch
-                currentBitmap = bitmap
                 val luminance = withContext(Dispatchers.Default) {
-                    calculateSampledBitmapLuminance(bitmap)
+                    calculateSampledBitmapLuminance(nextBitmap)
                 }
                 currentOverallLuminance = luminance?.average?.toFloat()
                 luminance?.let {
-                    lastWallpaperStore.setSampledLuminance(uri, luminance)
+                    lastWallpaperStore.setSampledLuminance(next.imageUri, luminance)
                 }
-                updateColors(bitmap)
-                drawStatic(bitmap)
-            }
-        }
+                updateColors(nextBitmap)
 
-        private fun rotate(animate: Boolean = true) {
-            scope.launch {
-                try {
-                    val next = wallpaperUpdater.pickNext() ?: return@launch
-                    val frame = surfaceHolder.surfaceFrame
-                    if (frame.width() <= 0 || frame.height() <= 0) return@launch
-                    val position = withContext(Dispatchers.IO) {
-                        wallpaperPositionStore.get(next.imageUri)
-                    }
-                    lastWallpaperStore.set(next.imageUri, next.folderUri)
-                    val nextBitmap = withContext(Dispatchers.IO) {
-                        BitmapCropUtil.decodeCroppedBitmap(
-                            this@WallChangerWallpaperService,
-                            next.imageUri,
-                            frame.width(),
-                            frame.height(),
-                            position,
-                        )
-                    } ?: return@launch
-                    val luminance = withContext(Dispatchers.Default) {
-                        calculateSampledBitmapLuminance(nextBitmap)
-                    }
-                    currentOverallLuminance = luminance?.average?.toFloat()
-                    luminance?.let {
-                        lastWallpaperStore.setSampledLuminance(next.imageUri, luminance)
-                    }
-                    updateColors(nextBitmap)
-
-                    if (animate) {
-                        crossfade(currentBitmap, nextBitmap)
-                    } else {
-                        drawStatic(nextBitmap)
-                    }
-                    currentBitmap = nextBitmap
-                } finally {
-                    hourlyScheduler.sync(wallpaperSettings.wallpaperChangeInterval.durationMs)
+                if (animate) {
+                    crossfade(currentBitmap, nextBitmap)
+                } else {
+                    drawStatic(nextBitmap)
                 }
+                currentBitmap = nextBitmap
+            } finally {
+                hourlyScheduler.sync(wallpaperSettings.wallpaperChangeInterval.durationMs)
             }
         }
 
