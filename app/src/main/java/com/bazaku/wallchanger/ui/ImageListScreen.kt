@@ -257,7 +257,12 @@ fun ImageListScreen(
             withContext(Dispatchers.IO) {
                 toDelete.forEach { image ->
                     try {
-                        if (documents.deleteDocument(image)) deleted++ else failed++
+                        if (documents.deleteDocument(image)) {
+                            deleted++
+                            lastWallpaperStore.clearIfCurrent(image)
+                        } else {
+                            failed++
+                        }
                     } catch (_: SecurityException) {
                         failed++
                         failedForWrite += image

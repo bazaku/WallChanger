@@ -14,6 +14,20 @@ import org.robolectric.RuntimeEnvironment
 @RunWith(RobolectricTestRunner::class)
 class LastWallpaperStoreTest {
     @Test
+    fun clearIfCurrent_onlyClearsTheMatchingImageAndFolder() {
+        val store = LastWallpaperStore(RuntimeEnvironment.getApplication())
+        val image = Uri.parse("content://photos/current")
+        store.set(image, "folder")
+
+        store.clearIfCurrent(Uri.parse("content://photos/other"))
+        assertEquals(image, store.get())
+
+        store.clearIfCurrent(image)
+        assertNull(store.get())
+        assertNull(store.getFolderUri())
+    }
+
+    @Test
     fun rotationAcknowledgesTheSameImage() = runBlocking {
         val store = LastWallpaperStore(RuntimeEnvironment.getApplication())
         val image = Uri.parse("content://photos/one")

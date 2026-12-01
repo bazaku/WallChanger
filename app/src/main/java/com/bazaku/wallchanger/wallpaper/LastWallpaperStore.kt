@@ -28,6 +28,19 @@ class LastWallpaperStore(context: Context) {
         editor.apply()
     }
 
+    fun clearIfCurrent(uri: Uri) {
+        if (get() != uri) return
+        prefs.edit()
+            .remove(KEY_URI)
+            .remove(KEY_FOLDER_URI)
+            .remove(KEY_LUMINANCE_URI)
+            .remove(KEY_LUMINANCE_AVERAGE_BITS)
+            .remove(KEY_LUMINANCE_PIXEL_COUNT)
+            .remove(KEY_LUMINANCE_WIDTH)
+            .remove(KEY_LUMINANCE_HEIGHT)
+            .apply()
+    }
+
     fun getSampledLuminance(uri: Uri): WallpaperLuminanceInfo? {
         if (prefs.getString(KEY_LUMINANCE_URI, null) != uri.toString()) return null
         if (!prefs.contains(KEY_LUMINANCE_AVERAGE_BITS)) return null
