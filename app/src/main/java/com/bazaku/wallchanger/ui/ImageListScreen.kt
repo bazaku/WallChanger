@@ -76,7 +76,6 @@ import com.bazaku.wallchanger.data.regrantActionLabel
 import com.bazaku.wallchanger.wallpaper.folderReadOrNull
 import com.bazaku.wallchanger.wallpaper.DocumentsGateway
 import com.bazaku.wallchanger.wallpaper.ImageMover
-import com.bazaku.wallchanger.wallpaper.ImageEntry
 import com.bazaku.wallchanger.wallpaper.ImageSource
 import com.bazaku.wallchanger.wallpaper.LastWallpaperStore
 import com.bazaku.wallchanger.wallpaper.MoveFailReason
@@ -107,24 +106,6 @@ enum class ImageSortOrder {
 internal fun ImageSortOrder.toggled(): ImageSortOrder = when (this) {
     ImageSortOrder.NEWEST_FIRST -> ImageSortOrder.OLDEST_FIRST
     ImageSortOrder.OLDEST_FIRST -> ImageSortOrder.NEWEST_FIRST
-}
-
-internal fun sortImageEntries(
-    entries: List<ImageEntry>,
-    order: ImageSortOrder,
-): List<ImageEntry> = entries.sortedWith { left, right ->
-    val orderedDateComparison = when {
-        left.modifiedAtMs == null && right.modifiedAtMs == null -> 0
-        left.modifiedAtMs == null -> 1
-        right.modifiedAtMs == null -> -1
-        order == ImageSortOrder.NEWEST_FIRST -> right.modifiedAtMs.compareTo(left.modifiedAtMs)
-        else -> left.modifiedAtMs.compareTo(right.modifiedAtMs)
-    }
-    if (orderedDateComparison != 0) {
-        orderedDateComparison
-    } else {
-        left.uri.toString().compareTo(right.uri.toString())
-    }
 }
 
 private fun LazyGridState.uriAt(position: Offset): Uri? {

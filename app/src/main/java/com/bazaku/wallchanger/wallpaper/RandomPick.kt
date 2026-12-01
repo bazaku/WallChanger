@@ -2,9 +2,6 @@ package com.bazaku.wallchanger.wallpaper
 
 import kotlin.random.Random
 
-fun <T> pickRandom(items: List<T>): T? =
-    if (items.isEmpty()) null else items.random()
-
 fun <T> pickWeighted(
     items: List<T>,
     random: Random = Random.Default,
