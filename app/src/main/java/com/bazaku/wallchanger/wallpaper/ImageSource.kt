@@ -336,7 +336,7 @@ class DocumentFileImageSource(
         val result = mutableListOf<ImageEntry>()
         val docId = DocumentsContract.getTreeDocumentId(folderUri)
         val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(folderUri, docId)
-        context.contentResolver.query(
+        val cursor = context.contentResolver.query(
             childrenUri,
             arrayOf(
                 DocumentsContract.Document.COLUMN_DOCUMENT_ID,
@@ -344,7 +344,8 @@ class DocumentFileImageSource(
                 DocumentsContract.Document.COLUMN_LAST_MODIFIED,
             ),
             null, null, null,
-        )?.use { cursor ->
+        ) ?: throw java.io.IOException("Folder provider returned no cursor")
+        cursor.use {
             val idIndex = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
             val mimeIndex = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
             val modifiedIndex = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED)

@@ -2,11 +2,14 @@ package com.bazaku.wallchanger.wallpaper
 
 import android.content.ContentResolver
 import android.content.Context
+import android.database.MatrixCursor
 import android.net.Uri
 import androidx.paging.PagingSource
 import com.bazaku.wallchanger.data.FolderImageCache
 import com.bazaku.wallchanger.data.FolderImageCacheDao
 import com.bazaku.wallchanger.data.FolderImage
+import com.bazaku.wallchanger.data.WallpaperPositionDao
+import com.bazaku.wallchanger.data.WallpaperPositionStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -24,6 +27,7 @@ import org.mockito.ArgumentMatchers.any
 import org.mockito.ArgumentMatchers.isNull
 import org.mockito.Mockito.`when`
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.verifyNoInteractions
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -186,7 +190,7 @@ class DocumentFileImageSourceTest {
         )
         dao.putImages(listOf(FolderImage(folderUri.toString(), "content://old-image", null)))
         val source = DocumentFileImageSource(
-            RuntimeEnvironment.getApplication(), dao, refreshScope = refreshScope,
+            blockingQueryContext {}, dao, refreshScope = refreshScope,
         )
 
         val rebuilt = source.rebuildCache(folderUri)
@@ -304,7 +308,7 @@ class DocumentFileImageSourceTest {
         )
         dao.putImages(listOf(FolderImage(sourceFolder.toString(), "content://tree/src/a", null)))
         val source = DocumentFileImageSource(
-            RuntimeEnvironment.getApplication(), dao, refreshScope = refreshScope,
+            blockingQueryContext {}, dao, refreshScope = refreshScope,
         )
 
         source.applyMovedUris(
@@ -438,13 +442,34 @@ class DocumentFileImageSourceTest {
         assertEquals(2, scanCount.get())
     }
 
-    private fun blockingQueryContext(query: () -> Unit): Context {
+    @Test
+    fun nullQuery_preservesCachedImagesAndDoesNotPrunePositions() = runBlocking {
+        val folder = Uri.parse("content://provider/tree/photos")
+        val cache = FolderImageCache(folder.toString(), 1L)
+        val image = FolderImage(folder.toString(), "content://provider/tree/photos/document/one", 2L)
+        val dao = FakeFolderImageCacheDao()
+        dao.put(cache)
+        dao.putImages(listOf(image))
+        val positions = mock(WallpaperPositionDao::class.java)
+        val source = DocumentFileImageSource(
+            blockingQueryContext(nullResult = true) {}, dao,
+            wallpaperPositionStore = WallpaperPositionStore(positions),
+            refreshScope = refreshScope,
+        )
+
+        assertTrue(runCatching { source.rebuildCache(folder) }.exceptionOrNull() is java.io.IOException)
+        assertEquals(cache, dao.get(folder.toString()))
+        assertEquals(listOf(image), dao.getImages(folder.toString()))
+        verifyNoInteractions(positions)
+    }
+
+    private fun blockingQueryContext(nullResult: Boolean = false, query: () -> Unit): Context {
         val context = mock(Context::class.java)
         val resolver = mock(ContentResolver::class.java)
         `when`(context.contentResolver).thenReturn(resolver)
         `when`(resolver.query(any(), any(), isNull(), isNull(), isNull())).thenAnswer {
             query()
-            null
+            if (nullResult) null else MatrixCursor(emptyArray())
         }
         return context
     }
