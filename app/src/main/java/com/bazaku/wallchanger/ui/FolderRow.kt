@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.bazaku.wallchanger.data.WatchedFolder
 import com.bazaku.wallchanger.data.activeDays
+import com.bazaku.wallchanger.wallpaper.folderReadOrNull
 import com.bazaku.wallchanger.wallpaper.ImageSource
 import java.text.NumberFormat
 import java.time.DayOfWeek
@@ -55,10 +56,11 @@ fun FolderRow(
     onToggle: (Boolean) -> Unit,
     onRemove: () -> Unit,
     onClick: () -> Unit,
+    accessFailed: Boolean = false,
 ) {
     val previewImageUri by produceState<Uri?>(null, folder.uri, imageSource) {
         value = withContext(Dispatchers.IO) {
-            imageSource.getCachedCoverImageEntry(Uri.parse(folder.uri))?.uri
+            folderReadOrNull { imageSource.getCachedCoverImageEntry(Uri.parse(folder.uri))?.uri }
         }
     }
     // Not rememberSwipeToDismissBoxState: it saves the dismissed value under the LazyColumn item
@@ -136,9 +138,9 @@ fun FolderRow(
             ) {
                 Column(modifier = Modifier.padding(end = 8.dp)) {
                     Text(
-                        folderRowTitle(folder, imageCount),
+                        if (accessFailed) folder.displayName else folderRowTitle(folder, imageCount),
                     )
-                    folderRowSubtitle(folder)?.let { subtitle ->
+                    (if (accessFailed) "Folder unavailable. Tap to restore access." else folderRowSubtitle(folder))?.let { subtitle ->
                         Text(
                             subtitle,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),

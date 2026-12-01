@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.bazaku.wallchanger.data.WatchedFolder
 import com.bazaku.wallchanger.data.WallpaperPositionStore
+import com.bazaku.wallchanger.wallpaper.folderReadOrNull
 import com.bazaku.wallchanger.wallpaper.ImageSource
 import com.bazaku.wallchanger.wallpaper.LastWallpaperStore
 import kotlinx.coroutines.Dispatchers
@@ -121,7 +122,7 @@ private fun MoveDestFolderCell(
 ) {
     val previewImageUri by produceState<Uri?>(null, folder.uri, imageSource) {
         value = withContext(Dispatchers.IO) {
-            imageSource.getCachedCoverImageEntry(Uri.parse(folder.uri))?.uri
+            folderReadOrNull { imageSource.getCachedCoverImageEntry(Uri.parse(folder.uri))?.uri }
         }
     }
     Box(

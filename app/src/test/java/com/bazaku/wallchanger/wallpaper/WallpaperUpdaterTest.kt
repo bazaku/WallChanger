@@ -58,6 +58,28 @@ class WallpaperUpdaterTest {
     }
 
     @Test
+    fun pickNext_skipsFolderWhenItsProviderFails() = runBlocking {
+        val broken = "content://unavailable"
+        val healthy = "content://healthy"
+        val image = Uri.parse("content://healthy/photo")
+        val imageSource = object : ImageSource by FakeImageSource(mapOf(healthy to listOf(image))) {
+            override suspend fun hasCachedImages(folderUri: Uri): Boolean {
+                if (folderUri.toString() == broken) throw SecurityException("Grant revoked")
+                return true
+            }
+        }
+        val updater = WallpaperUpdater(
+            folderProvider = FakeFolderProvider(listOf(
+                WatchedFolder(uri = broken, displayName = "Unavailable", enabled = true),
+                WatchedFolder(uri = healthy, displayName = "Healthy", enabled = true),
+            )),
+            imageSource = imageSource,
+        )
+
+        assertEquals(WallpaperPick(image, healthy), updater.pickNext())
+    }
+
+    @Test
     fun pickNext_noEnabledFolders_returnsNull() = runBlocking {
         val updater = WallpaperUpdater(
             folderProvider = FakeFolderProvider(emptyList()),

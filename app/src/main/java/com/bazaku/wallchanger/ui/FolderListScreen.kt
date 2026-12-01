@@ -58,6 +58,7 @@ import com.bazaku.wallchanger.data.WallpaperPositionStore
 import com.bazaku.wallchanger.data.moveDestinations
 import com.bazaku.wallchanger.data.regrantPrompt
 import com.bazaku.wallchanger.service.WallChangerWallpaperService
+import com.bazaku.wallchanger.wallpaper.folderReadOrNull
 import com.bazaku.wallchanger.wallpaper.LastWallpaperStore
 import com.bazaku.wallchanger.wallpaper.DocumentsGateway
 import com.bazaku.wallchanger.wallpaper.ImageSource
@@ -165,6 +166,11 @@ fun FolderListScreen(
                 lastWallpaperStore = lastWallpaperStore,
                 imageSource = imageSource,
                 folders = folders,
+                accessRetry = writeGrantTick,
+                onFolderAccessFailed = { folder ->
+                    pendingWriteFolder = folder
+                    writeGrantRequest++
+                },
                 onFolderClick = { folder ->
                     pendingPreviewFolder = folder
                     selectedImages = emptySet()
@@ -263,6 +269,8 @@ private fun FolderListContent(
     imageSource: ImageSource,
     folders: List<WatchedFolder>,
     onFolderClick: (WatchedFolder) -> Unit,
+    accessRetry: Int,
+    onFolderAccessFailed: (WatchedFolder) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -281,16 +289,17 @@ private fun FolderListContent(
         pendingRemoval = pendingRemoval.intersect(folderUris)
     }
 
-    val imageCounts by produceState<Map<String, Int>?>(initialValue = null, folders) {
+    val imageCounts by produceState<Map<String, Int?>?>(initialValue = null, folders, accessRetry) {
         val imageCounts = withContext(Dispatchers.IO) {
             folders.associate { folder ->
-                folder.uri to imageSource.getCachedImageCount(Uri.parse(folder.uri))
+                folder.uri to folderReadOrNull { imageSource.getCachedImageCount(Uri.parse(folder.uri)) }
             }
         }
         value = imageCounts
     }
     val emptyFolders = imageCounts?.filterValues { it == 0 }?.keys.orEmpty()
-    val totalImageCount = imageCounts?.values?.sum()
+    val unavailableFolders = imageCounts?.filterValues { it == null }?.keys.orEmpty()
+    val totalImageCount = imageCounts?.values?.filterNotNull()?.sum()
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -375,6 +384,7 @@ private fun FolderListContent(
                         folder = folder,
                         imageCount = imageCounts?.get(folder.uri) ?: 0,
                         imageSource = imageSource,
+                        accessFailed = folder.uri in unavailableFolders,
                         isCurrent = isCurrentWallpaperFolder(folder.uri, currentFolderUri),
                         onToggle = { enabled -> viewModel.setEnabled(Uri.parse(folder.uri), enabled) },
                         onRemove = {
@@ -384,7 +394,13 @@ private fun FolderListContent(
                                 pendingRemovalConfirmation = folder
                             }
                         },
-                        onClick = { onFolderClick(folder) },
+                        onClick = {
+                            if (folder.uri in unavailableFolders) {
+                                onFolderAccessFailed(folder)
+                            } else {
+                                onFolderClick(folder)
+                            }
+                        },
                     )
                 }
             }

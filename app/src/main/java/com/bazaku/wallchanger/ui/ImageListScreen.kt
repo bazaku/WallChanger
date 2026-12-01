@@ -72,6 +72,7 @@ import com.bazaku.wallchanger.data.WallpaperPositionStore
 import com.bazaku.wallchanger.data.moveDestinations
 import com.bazaku.wallchanger.data.moveResultMessage
 import com.bazaku.wallchanger.data.regrantActionLabel
+import com.bazaku.wallchanger.wallpaper.folderReadOrNull
 import com.bazaku.wallchanger.wallpaper.DocumentsGateway
 import com.bazaku.wallchanger.wallpaper.ImageMover
 import com.bazaku.wallchanger.wallpaper.ImageEntry
@@ -265,14 +266,15 @@ fun ImageListScreen(
         } finally {
             moving = false
         }
-        withContext(Dispatchers.IO) {
-            imageSource.refreshCachedImages(Uri.parse(folder.uri))
+        val refreshed = withContext(Dispatchers.IO) {
+            folderReadOrNull { imageSource.refreshCachedImages(Uri.parse(folder.uri)) } != null
         }
         onSelectedChange(emptySet())
         onSelectingChange(false)
         pendingDeleteRetry = failedForWrite.takeIf { it.isNotEmpty() }?.let(::PendingDeleteRetry)
         val snackbarResult = snackbarHostState.showSnackbar(
-            message = deleteResultMessage(deleted, failed),
+            message = deleteResultMessage(deleted, failed) +
+                if (refreshed) "" else " Could not refresh the folder.",
             actionLabel = failedForWrite.takeIf { it.isNotEmpty() }?.let { regrantActionLabel(folder.displayName) },
             duration = SnackbarDuration.Long,
         )
@@ -383,8 +385,15 @@ fun ImageListScreen(
                                         scope.launch {
                                             reloading = true
                                             try {
-                                                withContext(Dispatchers.IO) {
-                                                    imageSource.refreshCachedImages(Uri.parse(folder.uri))
+                                                val refreshed = withContext(Dispatchers.IO) {
+                                                    folderReadOrNull { imageSource.refreshCachedImages(Uri.parse(folder.uri)) } != null
+                                                }
+                                                if (!refreshed) {
+                                                    val result = snackbarHostState.showSnackbar(
+                                                        message = "Folder unavailable.",
+                                                        actionLabel = regrantActionLabel(folder.displayName),
+                                                    )
+                                                    if (result == SnackbarResult.ActionPerformed) onNeedsWriteGrant(folder)
                                                 }
                                             } finally {
                                                 reloading = false

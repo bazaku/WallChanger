@@ -368,3 +368,12 @@ class DocumentFileImageSource(
         return result
     }
 }
+
+internal inline fun <T> folderReadOrNull(read: () -> T): T? =
+    try {
+        read()
+    } catch (error: CancellationException) {
+        throw error
+    } catch (_: Exception) {
+        null
+    }
