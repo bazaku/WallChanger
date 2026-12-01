@@ -4,7 +4,10 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.BitmapRegionDecoder
+import android.graphics.Matrix
 import android.graphics.Rect
+import android.graphics.RectF
+import androidx.exifinterface.media.ExifInterface
 import android.net.Uri
 import android.util.Log
 import com.bazaku.wallchanger.data.WallpaperPosition
@@ -29,15 +32,23 @@ object BitmapCropUtil {
             }
             if (opened != true || bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
 
-            val cropRect = cropRectForPosition(
-                bounds.outWidth,
-                bounds.outHeight,
-                reqWidth,
-                reqHeight,
-                position ?: WallpaperPosition.centered(),
+            val orientation = context.contentResolver.openInputStream(imageUri)?.use { input ->
+                try {
+                    ExifInterface(input).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+                } catch (_: IOException) {
+                    ExifInterface.ORIENTATION_NORMAL
+                }
+            } ?: ExifInterface.ORIENTATION_NORMAL
+            val transform = orientationTransform(orientation)
+            val cropRect = rawCropRect(
+                bounds.outWidth, bounds.outHeight, reqWidth, reqHeight,
+                position ?: WallpaperPosition.centered(), transform,
             )
+            val swapsAxes = orientation in ExifInterface.ORIENTATION_TRANSPOSE..ExifInterface.ORIENTATION_ROTATE_270
+            val cropWidth = if (swapsAxes) cropRect.height() else cropRect.width()
+            val cropHeight = if (swapsAxes) cropRect.width() else cropRect.height()
             val options = BitmapFactory.Options().apply {
-                inSampleSize = calculateInSampleSize(cropRect.width(), cropRect.height(), reqWidth, reqHeight)
+                inSampleSize = calculateInSampleSize(cropWidth, cropHeight, reqWidth, reqHeight)
             }
             val cropped = context.contentResolver.openFileDescriptor(imageUri, "r")?.use { pfd ->
                 // FileDescriptor overload works since API 1 (minSdk 26); InputStream needs API 31
@@ -49,9 +60,11 @@ object BitmapCropUtil {
                 }
             } ?: return null
 
-            if (cropped.width == reqWidth && cropped.height == reqHeight) return cropped
-            val scaled = Bitmap.createScaledBitmap(cropped, reqWidth, reqHeight, true)
-            cropped.recycle()
+            val oriented = Bitmap.createBitmap(cropped, 0, 0, cropped.width, cropped.height, transform, true)
+            if (oriented !== cropped) cropped.recycle()
+            if (oriented.width == reqWidth && oriented.height == reqHeight) return oriented
+            val scaled = Bitmap.createScaledBitmap(oriented, reqWidth, reqHeight, true)
+            oriented.recycle()
             scaled
         } catch (e: IOException) {
             Log.w(TAG, "Failed to decode $imageUri", e)
@@ -59,6 +72,47 @@ object BitmapCropUtil {
         } catch (e: SecurityException) {
             Log.w(TAG, "Lost permission for $imageUri", e)
             null
+        }
+    }
+
+    internal fun rawCropRect(
+        rawWidth: Int,
+        rawHeight: Int,
+        reqWidth: Int,
+        reqHeight: Int,
+        position: WallpaperPosition,
+        transform: Matrix,
+    ): Rect {
+        val orientedBounds = RectF(0f, 0f, rawWidth.toFloat(), rawHeight.toFloat())
+        transform.mapRect(orientedBounds)
+        val orientedCrop = cropRectForPosition(
+            orientedBounds.width().roundToInt(), orientedBounds.height().roundToInt(),
+            reqWidth, reqHeight, position,
+        )
+        val inverse = Matrix()
+        transform.invert(inverse)
+        val rawCrop = RectF(orientedCrop).apply {
+            offset(orientedBounds.left, orientedBounds.top)
+        }
+        inverse.mapRect(rawCrop)
+        return Rect().also(rawCrop::round)
+    }
+
+    internal fun orientationTransform(orientation: Int): Matrix = Matrix().apply {
+        when (orientation) {
+            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> setScale(-1f, 1f)
+            ExifInterface.ORIENTATION_ROTATE_180 -> setRotate(180f)
+            ExifInterface.ORIENTATION_FLIP_VERTICAL -> setScale(1f, -1f)
+            ExifInterface.ORIENTATION_TRANSPOSE -> {
+                setScale(1f, -1f)
+                postRotate(90f)
+            }
+            ExifInterface.ORIENTATION_ROTATE_90 -> setRotate(90f)
+            ExifInterface.ORIENTATION_TRANSVERSE -> {
+                setScale(-1f, 1f)
+                postRotate(90f)
+            }
+            ExifInterface.ORIENTATION_ROTATE_270 -> setRotate(270f)
         }
     }
 
