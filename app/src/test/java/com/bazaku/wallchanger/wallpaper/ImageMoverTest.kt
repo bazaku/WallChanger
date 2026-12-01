@@ -5,6 +5,11 @@ import com.bazaku.wallchanger.data.WallpaperPosition
 import com.bazaku.wallchanger.data.WallpaperPositionDao
 import com.bazaku.wallchanger.data.WallpaperPositionStore
 import com.bazaku.wallchanger.data.uniqueDisplayName
+import kotlin.coroutines.coroutineContext
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
@@ -21,6 +26,7 @@ private class FakeDocumentsGateway : DocumentsGateway {
     var destNames = mutableSetOf<String>()
     var meta: DocumentMeta? = DocumentMeta("photo.jpg", "image/jpeg")
     var moveResult: Uri? = Uri.parse("content://com.dest/moved")
+    var onMove: () -> Unit = {}
     var moveThrows: Exception? = null
     var createdUri: Uri = Uri.parse("content://com.dest/created")
     var copySucceeds = true
@@ -57,6 +63,7 @@ private class FakeDocumentsGateway : DocumentsGateway {
     override fun moveDocument(sourceDocument: Uri, sourceParent: Uri, destParent: Uri): Uri? {
         moveThrows?.let { throw it }
         moveCalls += sourceDocument
+        onMove()
         return moveResult
     }
 
@@ -100,6 +107,7 @@ private class RecordingImageSource : ImageSource {
         addedToSource: List<ImageEntry>,
         addedToDest: List<ImageEntry>,
     ) {
+        coroutineContext.ensureActive()
         patches += MovedUrisPatch(
             sourceFolder.toString(),
             destFolder.toString(),
@@ -525,6 +533,26 @@ class ImageMoverTest {
         assertEquals(null, positionStore.get(image))
         assertEquals(0.2f, positionStore.get(expected)!!.focalX)
         assertEquals(0.8f, positionStore.get(expected)!!.focalY)
+    }
+
+    @Test
+    fun cancellation_recordsCompletedMoveAndSkipsRemainingImages() = runBlocking {
+        val source = Uri.parse("content://com.src/tree/source")
+        val dest = Uri.parse("content://com.src/tree/dest")
+        val first = Uri.parse("content://com.src/tree/source/document/first")
+        val second = Uri.parse("content://com.src/tree/source/document/second")
+        val documents = FakeDocumentsGateway()
+        val (mover, images) = mover(documents)
+        val job = launch(start = CoroutineStart.LAZY) {
+            documents.onMove = { cancel() }
+            mover.move(listOf(first, second), source, dest)
+        }
+
+        job.join()
+
+        assertTrue(job.isCancelled)
+        assertEquals(listOf(first), documents.moveCalls)
+        assertEquals(listOf(first), images.patches.single().removedFromSource)
     }
 
     @Test

@@ -5,7 +5,9 @@ import android.provider.DocumentsContract
 import com.bazaku.wallchanger.data.WallpaperPositionStore
 import com.bazaku.wallchanger.data.uniqueDisplayName
 import kotlin.coroutines.coroutineContext
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
 
 enum class MoveOutcome { MOVED, FAILED, LEFTOVER_DUPLICATE }
 
@@ -54,67 +56,69 @@ class ImageMover(
             if (!coroutineContext.isActive) break
             items += moveOne(image, sourceFolder, destFolder, sourceMeta, destNames)
         }
-        for (item in items) {
-            if (item.outcome == MoveOutcome.FAILED) {
-                val remainingSourceUri = item.remainingSourceUri ?: continue
+        if (items.isNotEmpty()) withContext(NonCancellable) {
+            for (item in items) {
+                if (item.outcome == MoveOutcome.FAILED) {
+                    val remainingSourceUri = item.remainingSourceUri ?: continue
+                    if (lastWallpaperStore.get()?.toString() == item.sourceUri.toString()) {
+                        lastWallpaperStore.set(remainingSourceUri, sourceFolder.toString())
+                    }
+                    wallpaperPositionStore?.migrate(
+                        item.sourceUri,
+                        canonicalFolderDocumentUri(remainingSourceUri, sourceFolder),
+                        sourceFolder,
+                    )
+                    continue
+                }
+                val destUri = item.destUri ?: continue
                 if (lastWallpaperStore.get()?.toString() == item.sourceUri.toString()) {
-                    lastWallpaperStore.set(remainingSourceUri, sourceFolder.toString())
+                    lastWallpaperStore.set(canonicalFolderDocumentUri(destUri, destFolder), destFolder.toString())
                 }
-                wallpaperPositionStore?.migrate(
-                    item.sourceUri,
-                    canonicalFolderDocumentUri(remainingSourceUri, sourceFolder),
-                    sourceFolder,
-                )
-                continue
-            }
-            val destUri = item.destUri ?: continue
-            if (lastWallpaperStore.get()?.toString() == item.sourceUri.toString()) {
-                lastWallpaperStore.set(canonicalFolderDocumentUri(destUri, destFolder), destFolder.toString())
-            }
-            if (item.outcome == MoveOutcome.MOVED) {
-                wallpaperPositionStore?.migrate(
-                    item.sourceUri,
-                    canonicalFolderDocumentUri(destUri, destFolder),
-                    destFolder,
-                )
-            } else if (item.remainingSourceUri != null) {
-                wallpaperPositionStore?.migrate(
-                    item.sourceUri,
-                    canonicalFolderDocumentUri(item.remainingSourceUri, sourceFolder),
-                    sourceFolder,
-                )
-            }
-        }
-        val sourceUriReplacements = items.filter {
-            it.remainingSourceUri != null && it.remainingSourceUri != it.sourceUri
-        }
-        imageSource.applyMovedUris(
-            sourceFolder = sourceFolder,
-            destFolder = destFolder,
-            removedFromSource = items
-                .filter { it.outcome == MoveOutcome.MOVED }
-                .map(MoveItemResult::sourceUri) + sourceUriReplacements.map(MoveItemResult::sourceUri),
-            addedToSource = sourceUriReplacements.mapNotNull { item ->
-                item.remainingSourceUri?.let { uri ->
-                    ImageEntry(
-                        uri = canonicalFolderDocumentUri(uri, sourceFolder),
-                        modifiedAtMs = sourceMeta[item.sourceUri.toString()]?.modifiedAtMs,
+                if (item.outcome == MoveOutcome.MOVED) {
+                    wallpaperPositionStore?.migrate(
+                        item.sourceUri,
+                        canonicalFolderDocumentUri(destUri, destFolder),
+                        destFolder,
+                    )
+                } else if (item.remainingSourceUri != null) {
+                    wallpaperPositionStore?.migrate(
+                        item.sourceUri,
+                        canonicalFolderDocumentUri(item.remainingSourceUri, sourceFolder),
+                        sourceFolder,
                     )
                 }
-            },
-            addedToDest = items
-                .filter {
-                    it.outcome == MoveOutcome.MOVED ||
-                        it.outcome == MoveOutcome.LEFTOVER_DUPLICATE
-                }
-                .mapNotNull { item ->
-                    val destUri = item.destUri ?: return@mapNotNull null
-                    ImageEntry(
-                        uri = canonicalFolderDocumentUri(destUri, destFolder),
-                        modifiedAtMs = sourceMeta[item.sourceUri.toString()]?.modifiedAtMs,
-                    )
+            }
+            val sourceUriReplacements = items.filter {
+                it.remainingSourceUri != null && it.remainingSourceUri != it.sourceUri
+            }
+            imageSource.applyMovedUris(
+                sourceFolder = sourceFolder,
+                destFolder = destFolder,
+                removedFromSource = items
+                    .filter { it.outcome == MoveOutcome.MOVED }
+                    .map(MoveItemResult::sourceUri) + sourceUriReplacements.map(MoveItemResult::sourceUri),
+                addedToSource = sourceUriReplacements.mapNotNull { item ->
+                    item.remainingSourceUri?.let { uri ->
+                        ImageEntry(
+                            uri = canonicalFolderDocumentUri(uri, sourceFolder),
+                            modifiedAtMs = sourceMeta[item.sourceUri.toString()]?.modifiedAtMs,
+                        )
+                    }
                 },
-        )
+                addedToDest = items
+                    .filter {
+                        it.outcome == MoveOutcome.MOVED ||
+                            it.outcome == MoveOutcome.LEFTOVER_DUPLICATE
+                    }
+                    .mapNotNull { item ->
+                        val destUri = item.destUri ?: return@mapNotNull null
+                        ImageEntry(
+                            uri = canonicalFolderDocumentUri(destUri, destFolder),
+                            modifiedAtMs = sourceMeta[item.sourceUri.toString()]?.modifiedAtMs,
+                        )
+                    },
+            )
+        }
         return MoveBatchResult(items)
     }
 
