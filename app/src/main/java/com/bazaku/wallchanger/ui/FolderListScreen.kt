@@ -39,6 +39,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -69,12 +70,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
-
-private data class PendingFullscreen(
-    val imageUri: Uri,
-    val index: Int,
-    val sortOrder: ImageSortOrder,
-)
 
 internal fun visibleFolders(
     folders: List<WatchedFolder>,
@@ -114,12 +109,14 @@ fun FolderListScreen(
     val currentBackStackEntry by navController.currentBackStackEntryAsState()
     val folders by viewModel.folders.collectAsState()
     val context = LocalContext.current
-    // Keep folder and current-image paging state here; navigation routes stay primitive.
-    var pendingPreviewFolder by remember { mutableStateOf<WatchedFolder?>(null) }
-    var pendingFullscreen by remember { mutableStateOf<PendingFullscreen?>(null) }
-    var pendingMoveDest by remember { mutableStateOf<WatchedFolder?>(null) }
-    var selectedImages by remember { mutableStateOf(emptySet<Uri>()) }
-    var selectingImages by remember { mutableStateOf(false) }
+    var previewFolderUri by rememberSaveable { mutableStateOf<String?>(null) }
+    var fullscreenImageUri by rememberSaveable { mutableStateOf<String?>(null) }
+    var fullscreenIndex by rememberSaveable { mutableStateOf(0) }
+    var fullscreenSort by rememberSaveable { mutableStateOf(ImageSortOrder.NEWEST_FIRST.name) }
+    var moveDestinationUri by remember { mutableStateOf<String?>(null) }
+    var selectedImageUris by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    val selectedImages = remember(selectedImageUris) { selectedImageUris.mapTo(mutableSetOf(), Uri::parse) }
+    var selectingImages by rememberSaveable { mutableStateOf(false) }
     var pendingWriteFolder by remember { mutableStateOf<WatchedFolder?>(null) }
     var writeGrantTick by remember { mutableStateOf(0) }
     var writeGrantRequest by remember { mutableStateOf(0) }
@@ -172,17 +169,17 @@ fun FolderListScreen(
                     writeGrantRequest++
                 },
                 onFolderClick = { folder ->
-                    pendingPreviewFolder = folder
-                    selectedImages = emptySet()
+                    previewFolderUri = folder.uri
+                    selectedImageUris = arrayListOf()
                     selectingImages = false
-                    pendingMoveDest = null
+                    moveDestinationUri = null
                     navController.navigate("preview")
                 },
                 modifier = modifier,
             )
         }
         composable("preview") {
-            val folderUri = pendingPreviewFolder?.uri
+            val folderUri = previewFolderUri
             val folder = folders.find { it.uri == folderUri }
             if (folder != null) {
                 ImageListScreen(
@@ -194,18 +191,20 @@ fun FolderListScreen(
                     documents = documentsGateway,
                     selected = selectedImages,
                     selecting = selectingImages,
-                    pendingDest = pendingMoveDest,
-                    onSelectedChange = { selectedImages = it },
+                    pendingDest = folders.find { it.uri == moveDestinationUri },
+                    onSelectedChange = { selectedImageUris = ArrayList(it.map(Uri::toString)) },
                     onSelectingChange = { selectingImages = it },
-                    onPendingDestChange = { pendingMoveDest = it },
+                    onPendingDestChange = { moveDestinationUri = it?.uri },
                     onBack = {
-                        selectedImages = emptySet()
+                        selectedImageUris = arrayListOf()
                         selectingImages = false
-                        pendingMoveDest = null
+                        moveDestinationUri = null
                         navController.popBackStack()
                     },
                     onImageClick = { imageUri, index, sortOrder ->
-                        pendingFullscreen = PendingFullscreen(imageUri, index, sortOrder)
+                        fullscreenImageUri = imageUri.toString()
+                        fullscreenIndex = index
+                        fullscreenSort = sortOrder.name
                         navController.navigate("fullscreen")
                     },
                     onPickDestination = { navController.navigate("moveDest") },
@@ -225,7 +224,7 @@ fun FolderListScreen(
             }
         }
         composable("moveDest") {
-            val folderUri = pendingPreviewFolder?.uri
+            val folderUri = previewFolderUri
             val folder = folders.find { it.uri == folderUri }
             if (folder != null) {
                 MoveDestScreen(
@@ -236,7 +235,7 @@ fun FolderListScreen(
                     imageSource = imageSource,
                     onBack = { navController.popBackStack() },
                     onDestSelected = { dest ->
-                        pendingMoveDest = dest
+                        moveDestinationUri = dest.uri
                         navController.popBackStack()
                     },
                     modifier = modifier,
@@ -244,14 +243,14 @@ fun FolderListScreen(
             }
         }
         composable("fullscreen") {
-            val fullscreen = pendingFullscreen
-            val folder = pendingPreviewFolder
+            val fullscreen = fullscreenImageUri
+            val folder = folders.find { it.uri == previewFolderUri }
             if (fullscreen != null && folder != null) {
                 FullscreenImageScreen(
                     imageSource = imageSource,
-                    initialImageUri = fullscreen.imageUri,
-                    initialIndex = fullscreen.index,
-                    sortOrder = fullscreen.sortOrder,
+                    initialImageUri = Uri.parse(fullscreen),
+                    initialIndex = fullscreenIndex,
+                    sortOrder = ImageSortOrder.valueOf(fullscreenSort),
                     folderUri = Uri.parse(folder.uri),
                     wallpaperPositionStore = wallpaperPositionStore,
                     onDismiss = { navController.popBackStack() },

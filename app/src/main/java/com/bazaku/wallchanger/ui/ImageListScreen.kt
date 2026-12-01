@@ -48,6 +48,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -186,7 +187,7 @@ fun ImageListScreen(
     }
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
-    var sortOrder by remember(folder.uri) { mutableStateOf(ImageSortOrder.NEWEST_FIRST) }
+    var sortOrder by rememberSaveable(folder.uri) { mutableStateOf(ImageSortOrder.NEWEST_FIRST) }
     var reloading by remember(folder.uri) { mutableStateOf(false) }
     var showScheduleDialog by remember { mutableStateOf(false) }
     var showWeightDialog by remember { mutableStateOf(false) }
