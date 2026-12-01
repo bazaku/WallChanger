@@ -1,6 +1,9 @@
 package com.bazaku.wallchanger.wallpaper
 
 import android.net.Uri
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -10,6 +13,29 @@ import org.robolectric.RuntimeEnvironment
 
 @RunWith(RobolectricTestRunner::class)
 class LastWallpaperStoreTest {
+    @Test
+    fun rotationAcknowledgesTheSameImage() = runBlocking {
+        val store = LastWallpaperStore(RuntimeEnvironment.getApplication())
+        val image = Uri.parse("content://photos/one")
+        store.set(image, "folder")
+        val listener = store.registerRotateRequestListener { id -> store.completeRotation(id) }
+
+        assertTrue(store.requestRotateAndAwaitUpdate())
+        assertEquals(image, store.get())
+        store.unregisterRotateRequestListener(listener)
+    }
+
+    @Test
+    fun uriChangesDoNotAcknowledgeAnUnrenderedRotation() = runBlocking {
+        val store = LastWallpaperStore(RuntimeEnvironment.getApplication())
+        val listener = store.registerRotateRequestListener {
+            store.set(Uri.parse("content://photos/unreadable"), "folder")
+        }
+
+        assertFalse(store.requestRotateAndAwaitUpdate(timeoutMs = 100))
+        store.unregisterRotateRequestListener(listener)
+    }
+
     @Test
     fun requestRotate_notifiesRegisteredListener() {
         val store = LastWallpaperStore(RuntimeEnvironment.getApplication())

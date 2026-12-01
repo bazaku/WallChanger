@@ -3,6 +3,7 @@ package com.bazaku.wallchanger.wallpaper
 import android.content.Context
 import android.content.SharedPreferences
 import android.net.Uri
+import java.util.UUID
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -48,8 +49,14 @@ class LastWallpaperStore(context: Context) {
             .apply()
     }
 
-    fun requestRotate() {
-        prefs.edit().putLong(KEY_ROTATE_REQUEST, System.currentTimeMillis()).apply()
+    fun requestRotate() = requestRotate(UUID.randomUUID().toString())
+
+    private fun requestRotate(id: String) {
+        prefs.edit().putString(KEY_ROTATE_REQUEST, id).apply()
+    }
+
+    fun completeRotation(id: String) {
+        prefs.edit().putString(KEY_ROTATE_COMPLETE, id).apply()
     }
 
     fun requestWallpaperReload() {
@@ -59,25 +66,26 @@ class LastWallpaperStore(context: Context) {
     suspend fun requestRotateAndAwaitUpdate(timeoutMs: Long = 3000): Boolean {
         return withTimeoutOrNull(timeoutMs) {
             suspendCancellableCoroutine<Boolean> { cont ->
+                val id = UUID.randomUUID().toString()
                 lateinit var listener: SharedPreferences.OnSharedPreferenceChangeListener
                 listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-                    if (key == KEY_URI) {
+                    if (key == KEY_ROTATE_COMPLETE && prefs.getString(key, null) == id) {
                         prefs.unregisterOnSharedPreferenceChangeListener(listener)
                         cont.resume(true) {}
                     }
                 }
                 prefs.registerOnSharedPreferenceChangeListener(listener)
                 cont.invokeOnCancellation { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
-                requestRotate()
+                requestRotate(id)
             }
         } ?: false
     }
 
     fun registerRotateRequestListener(
-        onRotateRequested: () -> Unit,
+        onRotateRequested: (String) -> Unit,
     ): SharedPreferences.OnSharedPreferenceChangeListener {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == KEY_ROTATE_REQUEST) onRotateRequested()
+            if (key == KEY_ROTATE_REQUEST) prefs.getString(key, null)?.let(onRotateRequested)
         }
         prefs.registerOnSharedPreferenceChangeListener(listener)
         return listener
@@ -141,6 +149,7 @@ class LastWallpaperStore(context: Context) {
         const val KEY_LUMINANCE_WIDTH = "luminance_width"
         const val KEY_LUMINANCE_HEIGHT = "luminance_height"
         const val KEY_ROTATE_REQUEST = "rotate_request"
+        const val KEY_ROTATE_COMPLETE = "rotate_complete"
         const val KEY_RELOAD_REQUEST = "reload_request"
     }
 }
