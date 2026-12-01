@@ -23,27 +23,16 @@ import com.bazaku.wallchanger.wallpaper.isWallChangerLiveWallpaperActive
 
 class ChangeWallpaperWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val liveWallpaperActive = isWallChangerLiveWallpaperActive(context)
         provideContent {
             Box(
                 modifier = GlanceModifier
                     .size(48.dp)
-                    .let { modifier ->
-                        if (liveWallpaperActive) {
-                            modifier.clickable(actionRunCallback<ChangeWallpaperWidgetAction>())
-                        } else {
-                            modifier
-                        }
-                    },
+                    .clickable(actionRunCallback<ChangeWallpaperWidgetAction>()),
                 contentAlignment = Alignment.Center,
             ) {
                 Image(
                     provider = ImageProvider(R.drawable.ic_shuffle),
-                    contentDescription = if (liveWallpaperActive) {
-                        "Change wallpaper now"
-                    } else {
-                        "Enable WallChanger live wallpaper to change wallpaper"
-                    },
+                    contentDescription = "Change wallpaper now",
                     modifier = GlanceModifier.size(24.dp),
                 )
             }
