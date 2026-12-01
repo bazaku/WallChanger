@@ -46,6 +46,13 @@ class MoveHelpersTest {
     }
 
     @Test
+    fun treeDocumentIdsMatch_sameIdFromDifferentProvider_false() {
+        val expected = Uri.parse("content://provider-a/tree/photos")
+        val picked = Uri.parse("content://provider-b/tree/photos")
+        assertFalse(treeDocumentIdsMatch(expected, picked))
+    }
+
+    @Test
     fun treeDocumentIdsMatch_differentDocumentId_false() {
         val a = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3APics")
         val b = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3AOther")

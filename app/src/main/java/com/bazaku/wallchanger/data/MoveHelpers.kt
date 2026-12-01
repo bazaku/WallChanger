@@ -21,8 +21,8 @@ fun moveDestinations(folders: List<WatchedFolder>, sourceFolderUri: String): Lis
 
 fun treeDocumentIdsMatch(expectedTree: Uri, pickedTree: Uri): Boolean =
     try {
-        DocumentsContract.getTreeDocumentId(expectedTree) ==
-            DocumentsContract.getTreeDocumentId(pickedTree)
+        expectedTree.authority != null && expectedTree.authority == pickedTree.authority &&
+            DocumentsContract.getTreeDocumentId(expectedTree) == DocumentsContract.getTreeDocumentId(pickedTree)
     } catch (_: Exception) {
         false
     }
