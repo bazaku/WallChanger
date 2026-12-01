@@ -6,6 +6,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import com.bazaku.wallchanger.ui.AppNavigation
 import com.bazaku.wallchanger.ui.FolderListViewModel
 import com.bazaku.wallchanger.ui.theme.WallChangerTheme
@@ -17,11 +20,17 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         val appContainer = wallChangerAppContainer()
-        val viewModel = FolderListViewModel(
-            repository = appContainer.folderRepository,
-            lastWallpaperStore = appContainer.lastWallpaperStore,
-            isLiveWallpaperActive = { isWallChangerLiveWallpaperActive(this) },
-        )
+        val appContext = applicationContext
+        val factory = viewModelFactory {
+            initializer {
+                FolderListViewModel(
+                    repository = appContainer.folderRepository,
+                    lastWallpaperStore = appContainer.lastWallpaperStore,
+                    isLiveWallpaperActive = { isWallChangerLiveWallpaperActive(appContext) },
+                )
+            }
+        }
+        val viewModel = ViewModelProvider(this, factory)[FolderListViewModel::class.java]
 
         setContent {
             WallChangerTheme {
