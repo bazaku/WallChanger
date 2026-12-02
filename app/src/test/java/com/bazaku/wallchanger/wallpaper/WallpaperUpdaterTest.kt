@@ -58,6 +58,21 @@ class WallpaperUpdaterTest {
     }
 
     @Test
+    fun pickNext_continuesAfterAnUnreadableCachedImage() = runBlocking {
+        val broken = "content://broken"
+        val healthy = "content://healthy"
+        val badImage = Uri.parse("content://broken/bad")
+        val goodImage = Uri.parse("content://healthy/good")
+        val updater = WallpaperUpdater(
+            FakeFolderProvider(listOf(WatchedFolder(broken, "Broken"), WatchedFolder(healthy, "Healthy"))),
+            FakeImageSource(mapOf(broken to listOf(badImage), healthy to listOf(goodImage))),
+            FirstItemRandom(),
+        )
+
+        assertEquals(goodImage, updater.pickNext { it.imageUri.takeUnless { uri -> uri == badImage } })
+    }
+
+    @Test
     fun pickNext_skipsFolderWhenItsProviderFails() = runBlocking {
         val broken = "content://unavailable"
         val healthy = "content://healthy"

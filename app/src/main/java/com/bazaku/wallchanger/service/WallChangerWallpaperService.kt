@@ -142,8 +142,10 @@ class WallChangerWallpaperService : WallpaperService() {
             if (bitmap != null) {
                 drawStatic(bitmap)
             } else if (surfaceInitialization?.isActive != true) {
-                surfaceInitialization = lastWallpaperStore.get()?.let(::drawExisting)
-                    ?: rotate(animate = false)
+                surfaceInitialization = scope.launch {
+                    val saved = lastWallpaperStore.get()
+                    if (saved == null || !restore(saved)) rotate(animate = false).join()
+                }
             }
         }
 
@@ -178,21 +180,21 @@ class WallChangerWallpaperService : WallpaperService() {
             notifyColorsChanged()
         }
 
-        private fun drawExisting(uri: Uri): Job = scope.launch {
+        private fun drawExisting(uri: Uri) = scope.launch { restore(uri) }
+
+        private suspend fun decode(uri: Uri): Bitmap? = withContext(Dispatchers.IO) {
             val frame = surfaceHolder.surfaceFrame
-            if (frame.width() <= 0 || frame.height() <= 0) return@launch
-            val position = withContext(Dispatchers.IO) {
-                wallpaperPositionStore.get(uri)
-            }
-            val bitmap = withContext(Dispatchers.IO) {
-                BitmapCropUtil.decodeCroppedBitmap(
-                    this@WallChangerWallpaperService,
-                    uri,
-                    frame.width(),
-                    frame.height(),
-                    position,
-                )
-            } ?: return@launch
+            val width = frame.width()
+            val height = frame.height()
+            if (width <= 0 || height <= 0) return@withContext null
+            val position = wallpaperPositionStore.get(uri)
+            BitmapCropUtil.decodeCroppedBitmap(
+                this@WallChangerWallpaperService, uri, width, height, position,
+            )
+        }
+
+        private suspend fun restore(uri: Uri): Boolean {
+            val bitmap = decode(uri) ?: return false
             currentBitmap = bitmap
             val luminance = withContext(Dispatchers.Default) {
                 calculateSampledBitmapLuminance(bitmap)
@@ -202,25 +204,13 @@ class WallChangerWallpaperService : WallpaperService() {
                 lastWallpaperStore.setSampledLuminance(uri, luminance)
             }
             updateColors(bitmap)
-            drawStatic(bitmap)
+            return drawStatic(bitmap)
         }
 
         private fun rotate(animate: Boolean = true, requestId: String? = null): Job = scope.launch {
             try {
-                val next = wallpaperUpdater.pickNext() ?: return@launch
-                val frame = surfaceHolder.surfaceFrame
-                if (frame.width() <= 0 || frame.height() <= 0) return@launch
-                val position = withContext(Dispatchers.IO) {
-                    wallpaperPositionStore.get(next.imageUri)
-                }
-                val nextBitmap = withContext(Dispatchers.IO) {
-                    BitmapCropUtil.decodeCroppedBitmap(
-                        this@WallChangerWallpaperService,
-                        next.imageUri,
-                        frame.width(),
-                        frame.height(),
-                        position,
-                    )
+                val (next, nextBitmap) = wallpaperUpdater.pickNext { pick ->
+                    decode(pick.imageUri)?.let { pick to it }
                 } ?: return@launch
                 val luminance = withContext(Dispatchers.Default) {
                     calculateSampledBitmapLuminance(nextBitmap)

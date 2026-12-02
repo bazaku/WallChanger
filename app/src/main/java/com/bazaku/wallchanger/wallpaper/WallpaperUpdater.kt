@@ -16,14 +16,19 @@ class WallpaperUpdater(
     private val imageSource: ImageSource,
     private val random: Random = Random.Default,
 ) {
-    suspend fun pickNext(): WallpaperPick? = withContext(Dispatchers.IO) {
+    suspend fun pickNext(): WallpaperPick? = pickNext { it }
+
+    suspend fun <T : Any> pickNext(accept: suspend (WallpaperPick) -> T?): T? = withContext(Dispatchers.IO) {
         val foldersWithImages = folderProvider.getEligibleFolders().filter { folder ->
             folderReadOrNull { imageSource.hasCachedImages(Uri.parse(folder.uri)) } == true
         }.toMutableList()
         while (foldersWithImages.isNotEmpty()) {
             val folder = pickWeighted(foldersWithImages, random) { it.weight } ?: break
             val imageUri = folderReadOrNull { imageSource.pickRandomImage(Uri.parse(folder.uri)) }
-            if (imageUri != null) return@withContext WallpaperPick(imageUri, folder.uri)
+            if (imageUri != null) {
+                val accepted = accept(WallpaperPick(imageUri, folder.uri))
+                if (accepted != null) return@withContext accepted
+            }
             foldersWithImages.remove(folder)
         }
         null
