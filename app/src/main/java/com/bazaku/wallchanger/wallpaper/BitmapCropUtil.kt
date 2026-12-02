@@ -69,6 +69,9 @@ object BitmapCropUtil {
         } catch (e: IOException) {
             Log.w(TAG, "Failed to decode $imageUri", e)
             null
+        } catch (e: IllegalArgumentException) {
+            Log.w(TAG, "Invalid image or document URI $imageUri", e)
+            null
         } catch (e: SecurityException) {
             Log.w(TAG, "Lost permission for $imageUri", e)
             null

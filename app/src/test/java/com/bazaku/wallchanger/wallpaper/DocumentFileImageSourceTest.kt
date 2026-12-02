@@ -461,6 +461,19 @@ class DocumentFileImageSourceTest {
     }
 
     @Test
+    fun getCachedImageIndex_returnsNoIndexWhenTheInitialScanFails() = runBlocking {
+        val folder = Uri.parse("content://provider/tree/photos")
+        val image = Uri.parse("content://provider/tree/photos/document/one")
+        val dao = FakeFolderImageCacheDao()
+        val source = DocumentFileImageSource(
+            blockingQueryContext(nullResult = true) {}, dao, refreshScope = refreshScope,
+        )
+
+        assertEquals(null, source.getCachedImageIndex(folder, image, newestFirst = true))
+        assertEquals(null, dao.get(folder.toString()))
+    }
+
+    @Test
     fun nullQuery_preservesCachedImagesAndDoesNotPrunePositions() = runBlocking {
         val folder = Uri.parse("content://provider/tree/photos")
         val cache = FolderImageCache(folder.toString(), 1L)

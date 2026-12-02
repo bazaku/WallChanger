@@ -156,7 +156,7 @@ class DocumentFileImageSource(
         val folder = folderUri.toString()
         val cached = cacheDao.get(folder)
         if (cached == null) {
-            refreshCache(folderUri)
+            folderReadOrNull { refreshCache(folderUri) }
         } else if (needsRefresh(cached, cacheDao.hasImages(folder))) {
             refreshInBackground(folderUri)
         }
@@ -171,7 +171,7 @@ class DocumentFileImageSource(
         val folder = folderUri.toString()
         val cached = cacheDao.get(folder)
         if (cached == null) {
-            refreshCache(folderUri)
+            folderReadOrNull { refreshCache(folderUri) }
         } else if (needsRefresh(cached, cacheDao.hasImages(folder))) {
             refreshInBackground(folderUri)
         }
