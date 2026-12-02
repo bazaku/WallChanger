@@ -15,8 +15,6 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.net.Uri
 import android.os.Build
-import android.os.Handler
-import android.os.Looper
 import android.os.SystemClock
 import android.service.wallpaper.WallpaperService
 import android.view.SurfaceHolder
@@ -30,8 +28,13 @@ import com.bazaku.wallchanger.wallpaper.shouldApplyWallpaperDim
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -45,7 +48,7 @@ class WallChangerWallpaperService : WallpaperService() {
 
     inner class RotatingEngine : Engine() {
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-        private val mainHandler = Handler(Looper.getMainLooper())
+        private val renderLock = Mutex()
 
         private val appContainer = applicationContext.wallChangerAppContainer()
         private val lastWallpaperStore = appContainer.lastWallpaperStore
@@ -125,7 +128,7 @@ class WallChangerWallpaperService : WallpaperService() {
 
             rotateRequestListener = lastWallpaperStore.registerRotateRequestListener { id -> rotate(requestId = id) }
             wallpaperReloadListener = lastWallpaperStore.registerWallpaperReloadListener {
-                lastWallpaperStore.get()?.let { uri -> drawExisting(uri) }
+                scope.launch { renderLock.withLock { lastWallpaperStore.get()?.let { restore(it) } } }
             }
             settingsChangeListener = wallpaperSettings.registerChangeListener {
                 hourlyScheduler.sync(wallpaperSettings.wallpaperChangeInterval.durationMs)
@@ -143,8 +146,11 @@ class WallChangerWallpaperService : WallpaperService() {
                 drawStatic(bitmap)
             } else if (surfaceInitialization?.isActive != true) {
                 surfaceInitialization = scope.launch {
-                    val saved = lastWallpaperStore.get()
-                    if (saved == null || !restore(saved)) rotate(animate = false).join()
+                    renderLock.withLock {
+                        if (currentBitmap != null) return@withLock
+                        val saved = lastWallpaperStore.get()
+                        if (saved == null || !restore(saved)) renderNext(animate = false)
+                    }
                 }
             }
         }
@@ -164,7 +170,6 @@ class WallChangerWallpaperService : WallpaperService() {
             wallpaperReloadListener?.let { lastWallpaperStore.unregisterWallpaperReloadListener(it) }
             settingsChangeListener?.let { wallpaperSettings.unregisterChangeListener(it) }
             if (!isPreview) hourlyScheduler.cancel()
-            mainHandler.removeCallbacksAndMessages(null)
             scope.cancel()
             super.onDestroy()
         }
@@ -180,8 +185,6 @@ class WallChangerWallpaperService : WallpaperService() {
             notifyColorsChanged()
         }
 
-        private fun drawExisting(uri: Uri) = scope.launch { restore(uri) }
-
         private suspend fun decode(uri: Uri): Bitmap? = withContext(Dispatchers.IO) {
             val frame = surfaceHolder.surfaceFrame
             val width = frame.width()
@@ -195,70 +198,71 @@ class WallChangerWallpaperService : WallpaperService() {
 
         private suspend fun restore(uri: Uri): Boolean {
             val bitmap = decode(uri) ?: return false
-            currentBitmap = bitmap
             val luminance = withContext(Dispatchers.Default) {
                 calculateSampledBitmapLuminance(bitmap)
             }
+            val previousLuminance = currentOverallLuminance
             currentOverallLuminance = luminance?.average?.toFloat()
+            if (!drawStatic(bitmap)) {
+                currentOverallLuminance = previousLuminance
+                return false
+            }
+            currentBitmap = bitmap
             if (!isPreview && luminance != null) {
                 lastWallpaperStore.setSampledLuminance(uri, luminance)
             }
             updateColors(bitmap)
-            return drawStatic(bitmap)
+            return true
         }
 
-        private fun rotate(animate: Boolean = true, requestId: String? = null): Job = scope.launch {
+        private fun rotate(animate: Boolean = true, requestId: String? = null) {
+            scope.launch { renderLock.withLock { renderNext(animate, requestId) } }
+        }
+
+        private suspend fun renderNext(animate: Boolean, requestId: String? = null) {
             try {
-                val (next, nextBitmap) = wallpaperUpdater.pickNext { pick ->
+                val (next, bitmap) = wallpaperUpdater.pickNext { pick ->
                     decode(pick.imageUri)?.let { pick to it }
-                } ?: return@launch
+                } ?: return
                 val luminance = withContext(Dispatchers.Default) {
-                    calculateSampledBitmapLuminance(nextBitmap)
+                    calculateSampledBitmapLuminance(bitmap)
                 }
+                val previousLuminance = currentOverallLuminance
                 currentOverallLuminance = luminance?.average?.toFloat()
-                val onRendered = {
-                    currentBitmap = nextBitmap
-                    if (!isPreview) {
-                        lastWallpaperStore.set(next.imageUri, next.folderUri)
-                        if (luminance != null) lastWallpaperStore.setSampledLuminance(next.imageUri, luminance)
-                        if (requestId != null) lastWallpaperStore.completeRotation(requestId)
-                    }
-                    updateColors(nextBitmap)
+                if (animate) currentBitmap?.let { crossfade(it, bitmap) }
+                if (!drawStatic(bitmap)) {
+                    currentOverallLuminance = previousLuminance
+                    return
                 }
-                if (animate) {
-                    crossfade(currentBitmap, nextBitmap, onRendered)
-                } else if (drawStatic(nextBitmap)) {
-                    onRendered()
+                currentBitmap = bitmap
+                if (!isPreview) {
+                    lastWallpaperStore.set(next.imageUri, next.folderUri)
+                    if (luminance != null) lastWallpaperStore.setSampledLuminance(next.imageUri, luminance)
+                    if (requestId != null) lastWallpaperStore.completeRotation(requestId)
                 }
+                updateColors(bitmap)
             } finally {
-                if (!isPreview) hourlyScheduler.sync(wallpaperSettings.wallpaperChangeInterval.durationMs)
+                if (!isPreview && currentCoroutineContext().isActive) {
+                    hourlyScheduler.sync(wallpaperSettings.wallpaperChangeInterval.durationMs)
+                }
             }
         }
 
-        private fun crossfade(from: Bitmap?, to: Bitmap, onRendered: () -> Unit) {
-            if (from == null) {
-                if (drawStatic(to)) onRendered()
-                return
-            }
+        private suspend fun crossfade(from: Bitmap, to: Bitmap) {
             val frameCount = 12
-            val frameDurationMs = 30L
             val paint = Paint()
-
-            for (frameIndex in 0..frameCount) {
-                mainHandler.postDelayed({
-                    val alpha = frameIndex.toFloat() / frameCount
-                    val canvas = surfaceHolder.lockCanvas() ?: return@postDelayed
-                    try {
-                        paint.alpha = 255
-                        canvas.drawBitmap(from, 0f, 0f, paint)
-                        paint.alpha = (alpha * 255).toInt()
-                        canvas.drawBitmap(to, 0f, 0f, paint)
-                        drawDimOverlay(canvas)
-                    } finally {
-                        surfaceHolder.unlockCanvasAndPost(canvas)
-                    }
-                    if (frameIndex == frameCount) onRendered()
-                }, frameIndex * frameDurationMs)
+            for (frameIndex in 1 until frameCount) {
+                delay(30L)
+                val canvas = surfaceHolder.lockCanvas() ?: return
+                try {
+                    paint.alpha = 255
+                    canvas.drawBitmap(from, 0f, 0f, paint)
+                    paint.alpha = 255 * frameIndex / frameCount
+                    canvas.drawBitmap(to, 0f, 0f, paint)
+                    drawDimOverlay(canvas)
+                } finally {
+                    surfaceHolder.unlockCanvasAndPost(canvas)
+                }
             }
         }
 
