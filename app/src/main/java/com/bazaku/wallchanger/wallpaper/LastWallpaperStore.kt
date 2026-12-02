@@ -30,6 +30,11 @@ class LastWallpaperStore(context: Context) {
     }
 
     @Synchronized
+    fun replaceIfCurrent(expected: Uri, replacement: Uri, folderUri: String) {
+        if (get() == expected) set(replacement, folderUri)
+    }
+
+    @Synchronized
     fun clearIfCurrent(uri: Uri) {
         if (get() != uri) return
         prefs.edit()

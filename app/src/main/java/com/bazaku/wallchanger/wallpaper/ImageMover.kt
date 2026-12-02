@@ -60,9 +60,9 @@ class ImageMover(
             for (item in items) {
                 if (item.outcome == MoveOutcome.FAILED) {
                     val remainingSourceUri = item.remainingSourceUri ?: continue
-                    if (lastWallpaperStore.get()?.toString() == item.sourceUri.toString()) {
-                        lastWallpaperStore.set(remainingSourceUri, sourceFolder.toString())
-                    }
+                    lastWallpaperStore.replaceIfCurrent(
+                        item.sourceUri, remainingSourceUri, sourceFolder.toString(),
+                    )
                     wallpaperPositionStore?.migrate(
                         item.sourceUri,
                         canonicalFolderDocumentUri(remainingSourceUri, sourceFolder),
@@ -71,9 +71,9 @@ class ImageMover(
                     continue
                 }
                 val destUri = item.destUri ?: continue
-                if (lastWallpaperStore.get()?.toString() == item.sourceUri.toString()) {
-                    lastWallpaperStore.set(canonicalFolderDocumentUri(destUri, destFolder), destFolder.toString())
-                }
+                lastWallpaperStore.replaceIfCurrent(
+                    item.sourceUri, canonicalFolderDocumentUri(destUri, destFolder), destFolder.toString(),
+                )
                 if (item.outcome == MoveOutcome.MOVED) {
                     wallpaperPositionStore?.migrate(
                         item.sourceUri,
