@@ -297,6 +297,24 @@ class DocumentFileImageSourceTest {
     }
 
     @Test
+    fun applyMovedUris_failedSourceScanStillPatchesCachedDestination() = runBlocking {
+        val from = Uri.parse("content://provider/tree/source")
+        val to = Uri.parse("content://provider/tree/destination")
+        val oldImage = Uri.parse("content://provider/tree/source/document/one")
+        val newImage = Uri.parse("content://provider/tree/destination/document/one")
+        val dao = FakeFolderImageCacheDao()
+        dao.put(FolderImageCache(to.toString(), cachedAtMs = 1L))
+        val source = DocumentFileImageSource(
+            blockingQueryContext(nullResult = true) {}, dao, refreshScope = refreshScope,
+        )
+
+        source.applyMovedUris(from, to, listOf(oldImage), emptyList(), listOf(ImageEntry(newImage, 7L)))
+
+        assertEquals(null, dao.get(from.toString()))
+        assertEquals(listOf(FolderImage(to.toString(), newImage.toString(), 7L)), dao.getImages(to.toString()))
+    }
+
+    @Test
     fun applyMovedUris_missingDestRow_rebuildsDest() = runBlocking {
         val sourceFolder = Uri.parse("content://tree/src")
         val destFolder = Uri.parse(

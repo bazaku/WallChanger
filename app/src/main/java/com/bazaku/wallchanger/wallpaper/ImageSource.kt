@@ -243,7 +243,9 @@ class DocumentFileImageSource(
             if (cached == null) {
                 // The lock also waits for an already-running refresh. If none exists, perform
                 // the missing-cache rebuild while holding the same lock as normal refreshes.
-                refreshEntriesUnderLock(folderUri)
+                // Keep an unavailable folder uncached so a later read can retry the scan.
+                val images = folderReadOrNull { listImageEntries(folderUri) } ?: return@withLock
+                replaceCacheUnderLock(folderUri, images)
                 return@withLock
             }
             val folder = folderUri.toString()
@@ -313,6 +315,11 @@ class DocumentFileImageSource(
 
     private suspend fun refreshEntriesUnderLock(folderUri: Uri): List<ImageEntry> {
         val images = listImageEntries(folderUri)
+        replaceCacheUnderLock(folderUri, images)
+        return images
+    }
+
+    private suspend fun replaceCacheUnderLock(folderUri: Uri, images: List<ImageEntry>) {
         cacheDao.replaceImages(
             folderUri.toString(),
             images.map { image ->
@@ -326,7 +333,6 @@ class DocumentFileImageSource(
             ),
         )
         wallpaperPositionStore?.prune(folderUri)
-        return images
     }
 
     private fun folderLock(folderUri: Uri): Mutex =
