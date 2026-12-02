@@ -14,6 +14,7 @@ class LastWallpaperStore(context: Context) {
 
     fun getFolderUri(): String? = prefs.getString(KEY_FOLDER_URI, null)
 
+    @Synchronized
     fun set(uri: Uri, folderUri: String) {
         val editor = prefs.edit()
             .putString(KEY_URI, uri.toString())
@@ -28,6 +29,7 @@ class LastWallpaperStore(context: Context) {
         editor.apply()
     }
 
+    @Synchronized
     fun clearIfCurrent(uri: Uri) {
         if (get() != uri) return
         prefs.edit()
