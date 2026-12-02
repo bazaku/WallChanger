@@ -53,11 +53,8 @@ class FolderRepository(
     }
 
     suspend fun replaceFolderUri(expected: WatchedFolder, picked: Uri): Boolean {
+        if (!treeDocumentIdsMatch(Uri.parse(expected.uri), picked)) return false
         permissionManager.persist(picked)
-        if (!treeDocumentIdsMatch(Uri.parse(expected.uri), picked)) {
-            permissionManager.release(picked)
-            return false
-        }
         if (picked.toString() == expected.uri) return true
         dao.insert(expected.copy(uri = picked.toString()))
         dao.delete(expected.uri)

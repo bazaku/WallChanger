@@ -167,14 +167,15 @@ class FolderRepositoryTest {
     }
 
     @Test
-    fun replaceFolderUri_mismatch_doesNotChangeWatchedSet() = runBlocking {
+    fun replaceFolderUri_mismatch_preservesOtherWatchedFoldersGrant() = runBlocking {
         val dao = FakeFolderDao()
         val cache = FakeFolderImageCacheDao()
         val permissions = FakeUriPermissionManager()
         val repository = FolderRepository(dao, permissions, cache)
         val old = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3APics")
         repository.addFolder(old, "Pics")
-        val picked = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3AOther")
+        val picked = Uri.parse("content://other.provider/tree/primary%3APics")
+        repository.addFolder(picked, "Other")
 
         val matched = repository.replaceFolderUri(
             WatchedFolder(uri = old.toString(), displayName = "Pics", enabled = true),
@@ -182,9 +183,9 @@ class FolderRepositoryTest {
         )
 
         assertFalse(matched)
-        assertEquals(1, dao.folders.value.size)
-        assertEquals(old.toString(), dao.folders.value[0].uri)
-        assertTrue(permissions.released.contains(picked))
+        assertEquals(setOf(old.toString(), picked.toString()), dao.folders.value.map { it.uri }.toSet())
+        assertEquals(listOf(old, picked), permissions.persisted)
+        assertTrue(permissions.released.isEmpty())
     }
 
     @Test
