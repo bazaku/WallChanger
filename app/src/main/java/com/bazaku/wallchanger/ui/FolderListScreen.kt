@@ -279,7 +279,7 @@ private fun FolderListContent(
     var currentFolderUri by remember { mutableStateOf(existingWallpaperFolderUri(context, lastWallpaperStore)) }
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
-    // Folders swiped away but not yet committed; the removal lands only when the undo snackbar expires.
+    // Folders hidden pending removal; the removal lands only when the undo snackbar expires.
     var pendingRemoval by remember { mutableStateOf(emptySet<String>()) }
     var pendingRemovalConfirmation by remember { mutableStateOf<WatchedFolder?>(null) }
 
@@ -387,7 +387,6 @@ private fun FolderListContent(
                         isCurrent = isCurrentWallpaperFolder(folder.uri, currentFolderUri),
                         onToggle = { enabled -> viewModel.setEnabled(Uri.parse(folder.uri), enabled) },
                         onRemove = {
-                            // SwipeToDismissBox can re-fire onDismiss before the row is disposed.
                             if (folder.uri !in pendingRemoval) {
                                 pendingRemoval = pendingRemoval + folder.uri
                                 pendingRemovalConfirmation = folder

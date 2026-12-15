@@ -3,38 +3,26 @@ package com.bazaku.wallchanger.ui
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxDefaults
-import androidx.compose.material3.SwipeToDismissBoxState
-import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.bazaku.wallchanger.data.WatchedFolder
@@ -63,19 +51,8 @@ fun FolderRow(
             folderReadOrNull { imageSource.getCachedCoverImageEntry(Uri.parse(folder.uri))?.uri }
         }
     }
-    // Not rememberSwipeToDismissBoxState: it saves the dismissed value under the LazyColumn item
-    // key, so an undone row would return anchored off-screen with its gestures disabled.
-    val positionalThreshold = SwipeToDismissBoxDefaults.positionalThreshold
-    val dismissState = remember {
-        SwipeToDismissBoxState(SwipeToDismissBoxValue.Settled, positionalThreshold)
-    }
 
-    SwipeToDismissBox(
-        state = dismissState,
-        enableDismissFromStartToEnd = false,
-        onDismiss = { value ->
-            if (value == SwipeToDismissBoxValue.EndToStart) onRemove()
-        },
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp)
@@ -86,71 +63,42 @@ fun FolderRow(
                     Modifier
                 },
             )
-            .clip(MaterialTheme.shapes.medium),
-        backgroundContent = {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        MaterialTheme.colorScheme.errorContainer.copy(
-                            alpha = if (previewImageUri == null) 0.1f else 0.5f,
-                        ),
-                    )
-                    .padding(horizontal = 16.dp),
-                contentAlignment = Alignment.CenterEnd,
-            ) {
-                Icon(
-                    Icons.Filled.Delete,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onErrorContainer,
-                )
-            }
-        },
+            .clip(MaterialTheme.shapes.medium)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onRemove,
+                onLongClickLabel = "Remove folder",
+            ),
     ) {
-        Box(
+        AsyncImage(
+            model = previewImageUri,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            alignment = folderRowImageAlignment(),
+            modifier = Modifier.matchParentSize(),
+        )
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(onClick = onClick)
-                // The swipe gesture is unreachable for accessibility services, so expose removal as an action.
-                .semantics {
-                    customActions = listOf(
-                        CustomAccessibilityAction("Remove folder") {
-                            onRemove()
-                            true
-                        },
-                    )
-                },
+                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.2f))
+                .padding(horizontal = 8.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            AsyncImage(
-                model = previewImageUri,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                alignment = folderRowImageAlignment(),
-                modifier = Modifier.matchParentSize(),
-            )
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.2f))
-                    .padding(horizontal = 8.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.padding(end = 8.dp)) {
+            Column(modifier = Modifier.padding(end = 8.dp)) {
+                Text(
+                    if (accessFailed) folder.displayName else folderRowTitle(folder, imageCount),
+                )
+                (if (accessFailed) "Folder unavailable. Tap to restore access." else folderRowSubtitle(folder))?.let { subtitle ->
                     Text(
-                        if (accessFailed) folder.displayName else folderRowTitle(folder, imageCount),
+                        subtitle,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
+                        style = MaterialTheme.typography.bodySmall,
                     )
-                    (if (accessFailed) "Folder unavailable. Tap to restore access." else folderRowSubtitle(folder))?.let { subtitle ->
-                        Text(
-                            subtitle,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
                 }
-                Spacer(modifier = Modifier.weight(1f))
-                Switch(checked = folder.enabled, onCheckedChange = onToggle)
             }
+            Spacer(modifier = Modifier.weight(1f))
+            Switch(checked = folder.enabled, onCheckedChange = onToggle)
         }
     }
 }
