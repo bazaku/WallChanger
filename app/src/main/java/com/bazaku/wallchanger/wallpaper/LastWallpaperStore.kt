@@ -25,6 +25,7 @@ class LastWallpaperStore(context: Context) {
                 .remove(KEY_LUMINANCE_PIXEL_COUNT)
                 .remove(KEY_LUMINANCE_WIDTH)
                 .remove(KEY_LUMINANCE_HEIGHT)
+                .remove(KEY_LUMINANCE_AREA)
         }
         editor.apply()
     }
@@ -45,6 +46,7 @@ class LastWallpaperStore(context: Context) {
             .remove(KEY_LUMINANCE_PIXEL_COUNT)
             .remove(KEY_LUMINANCE_WIDTH)
             .remove(KEY_LUMINANCE_HEIGHT)
+            .remove(KEY_LUMINANCE_AREA)
             .apply()
     }
 
@@ -56,6 +58,9 @@ class LastWallpaperStore(context: Context) {
             sampledPixelCount = prefs.getInt(KEY_LUMINANCE_PIXEL_COUNT, 0),
             sampledWidth = prefs.getInt(KEY_LUMINANCE_WIDTH, 0),
             sampledHeight = prefs.getInt(KEY_LUMINANCE_HEIGHT, 0),
+            area = WallpaperLightDetectionArea.entries.firstOrNull {
+                it.name == prefs.getString(KEY_LUMINANCE_AREA, null)
+            } ?: WallpaperLightDetectionArea.ENTIRE_IMAGE,
         )
     }
 
@@ -66,6 +71,7 @@ class LastWallpaperStore(context: Context) {
             .putInt(KEY_LUMINANCE_PIXEL_COUNT, luminance.sampledPixelCount)
             .putInt(KEY_LUMINANCE_WIDTH, luminance.sampledWidth)
             .putInt(KEY_LUMINANCE_HEIGHT, luminance.sampledHeight)
+            .putString(KEY_LUMINANCE_AREA, luminance.area.name)
             .apply()
     }
 
@@ -147,7 +153,7 @@ class LastWallpaperStore(context: Context) {
         onLuminanceChanged: () -> Unit,
     ): SharedPreferences.OnSharedPreferenceChangeListener {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == KEY_LUMINANCE_AVERAGE_BITS) onLuminanceChanged()
+            if (key == KEY_LUMINANCE_AVERAGE_BITS || key == KEY_LUMINANCE_AREA) onLuminanceChanged()
         }
         prefs.registerOnSharedPreferenceChangeListener(listener)
         return listener
@@ -167,6 +173,7 @@ class LastWallpaperStore(context: Context) {
         const val KEY_LUMINANCE_AVERAGE_BITS = "luminance_average_bits"
         const val KEY_LUMINANCE_PIXEL_COUNT = "luminance_pixel_count"
         const val KEY_LUMINANCE_WIDTH = "luminance_width"
+        const val KEY_LUMINANCE_AREA = "luminance_area"
         const val KEY_LUMINANCE_HEIGHT = "luminance_height"
         const val KEY_ROTATE_REQUEST = "rotate_request"
         const val KEY_ROTATE_COMPLETE = "rotate_complete"

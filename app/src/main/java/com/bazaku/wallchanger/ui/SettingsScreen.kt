@@ -5,12 +5,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
@@ -26,10 +29,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.bazaku.wallchanger.wallpaper.WallpaperChangeInterval
+import com.bazaku.wallchanger.wallpaper.WallpaperLightDetectionArea
 import com.bazaku.wallchanger.wallpaper.WallpaperSettingsStore
 import com.bazaku.wallchanger.wallpaper.jpegExportQualityLevels
 import kotlin.math.roundToInt
@@ -54,6 +59,10 @@ fun SettingsScreen(
     }
     var dimOnlyOnLightWallpaper by remember(resolvedSettings) {
         mutableStateOf(resolvedSettings.dimOnlyOnLightWallpaper)
+    }
+
+    var lightDetectionArea by remember(resolvedSettings) {
+        mutableStateOf(resolvedSettings.wallpaperLightDetectionArea)
     }
 
     var jpegExportQuality by remember(resolvedSettings) {
@@ -112,6 +121,28 @@ fun SettingsScreen(
                     resolvedSettings.dimOnlyOnLightWallpaper = enabled
                 },
             )
+            if (dimOnlyOnLightWallpaper) {
+                Column(Modifier.selectableGroup().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    Text("Light detection area")
+                    WallpaperLightDetectionArea.entries.forEach { area ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().selectable(
+                                selected = lightDetectionArea == area,
+                                role = Role.RadioButton,
+                                onClick = {
+                                    lightDetectionArea = area
+                                    resolvedSettings.wallpaperLightDetectionArea = area
+                                },
+                            ).padding(vertical = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = lightDetectionArea == area, onClick = null)
+                            Text(area.label)
+                        }
+                    }
+                }
+            }
             Column(
                 modifier = Modifier
                     .fillMaxWidth()

@@ -24,6 +24,7 @@ import com.bazaku.wallchanger.wallChangerAppContainer
 import com.bazaku.wallchanger.wallpaper.BitmapCropUtil
 import com.bazaku.wallchanger.wallpaper.HourlyRotationScheduler
 import com.bazaku.wallchanger.wallpaper.WallpaperChangeInterval
+import com.bazaku.wallchanger.wallpaper.WallpaperLuminanceInfo
 import com.bazaku.wallchanger.wallpaper.calculateSampledBitmapLuminance
 import com.bazaku.wallchanger.wallpaper.shouldApplyWallpaperDim
 import kotlinx.coroutines.CoroutineScope
@@ -61,7 +62,8 @@ class WallChangerWallpaperService : WallpaperService() {
         private var surfaceInitialization: Job? = null
         private var currentBitmap: Bitmap? = null
         private var currentColors: WallpaperColors? = null
-        private var currentOverallLuminance: Float? = null
+        private var currentLuminance: WallpaperLuminanceInfo? = null
+        private var currentUri: Uri? = null
         private var rotateRequestListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
         private var wallpaperReloadListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
         private var settingsChangeListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
@@ -134,7 +136,20 @@ class WallChangerWallpaperService : WallpaperService() {
             }
             settingsChangeListener = wallpaperSettings.registerChangeListener {
                 hourlyScheduler.sync(wallpaperSettings.wallpaperChangeInterval.durationMs)
-                currentBitmap?.let { drawStatic(it) }
+                scope.launch {
+                    renderLock.withLock {
+                        val bitmap = currentBitmap ?: return@withLock
+                        if (currentLuminance?.area != wallpaperSettings.wallpaperLightDetectionArea) {
+                            currentLuminance = sampleLuminance(bitmap)
+                            val uri = currentUri
+                            val sample = currentLuminance
+                            if (!isPreview && uri != null && uri == lastWallpaperStore.get() && sample != null) {
+                                lastWallpaperStore.setSampledLuminance(uri, sample)
+                            }
+                        }
+                        drawStatic(bitmap)
+                    }
+                }
             }
 
             hourlyScheduler.sync(wallpaperSettings.wallpaperChangeInterval.durationMs)
@@ -216,18 +231,24 @@ class WallChangerWallpaperService : WallpaperService() {
             )
         }
 
+        private suspend fun sampleLuminance(bitmap: Bitmap): WallpaperLuminanceInfo? {
+            val area = wallpaperSettings.wallpaperLightDetectionArea
+            return withContext(Dispatchers.Default) {
+                calculateSampledBitmapLuminance(bitmap, area = area)
+            }
+        }
+
         private suspend fun restore(uri: Uri): Boolean {
             val bitmap = decode(uri) ?: return false
-            val luminance = withContext(Dispatchers.Default) {
-                calculateSampledBitmapLuminance(bitmap)
-            }
-            val previousLuminance = currentOverallLuminance
-            currentOverallLuminance = luminance?.average?.toFloat()
+            val luminance = sampleLuminance(bitmap)
+            val previousLuminance = currentLuminance
+            currentLuminance = luminance
             if (!drawStatic(bitmap)) {
-                currentOverallLuminance = previousLuminance
+                currentLuminance = previousLuminance
                 return false
             }
             currentBitmap = bitmap
+            currentUri = uri
             if (!isPreview && luminance != null) {
                 lastWallpaperStore.setSampledLuminance(uri, luminance)
             }
@@ -244,17 +265,16 @@ class WallChangerWallpaperService : WallpaperService() {
                 val (next, bitmap) = wallpaperUpdater.pickNext { pick ->
                     decode(pick.imageUri)?.let { pick to it }
                 } ?: return
-                val luminance = withContext(Dispatchers.Default) {
-                    calculateSampledBitmapLuminance(bitmap)
-                }
-                val previousLuminance = currentOverallLuminance
-                currentOverallLuminance = luminance?.average?.toFloat()
+                val luminance = sampleLuminance(bitmap)
+                val previousLuminance = currentLuminance
+                currentLuminance = luminance
                 if (animate) currentBitmap?.let { crossfade(it, bitmap) }
                 if (!drawStatic(bitmap)) {
-                    currentOverallLuminance = previousLuminance
+                    currentLuminance = previousLuminance
                     return
                 }
                 currentBitmap = bitmap
+                currentUri = next.imageUri
                 if (!isPreview) {
                     lastWallpaperStore.set(next.imageUri, next.folderUri)
                     if (luminance != null) lastWallpaperStore.setSampledLuminance(next.imageUri, luminance)
@@ -302,7 +322,7 @@ class WallChangerWallpaperService : WallpaperService() {
             if (alpha == 0 ||
                 !shouldApplyWallpaperDim(
                     wallpaperSettings.dimOnlyOnLightWallpaper,
-                    currentOverallLuminance,
+                    currentLuminance?.average?.toFloat(),
                 )
             ) return
             val paint = Paint().apply {

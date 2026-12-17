@@ -1,5 +1,7 @@
 package com.bazaku.wallchanger.wallpaper
 
+import android.graphics.Bitmap
+import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.BitmapFactory
 import androidx.exifinterface.media.ExifInterface
@@ -12,6 +14,23 @@ import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 class BitmapCropUtilTest {
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun lightDetection_samplesTheVisibleFrame() {
+        val pixels = IntArray(4 * 8) { if (it / 4 == 4) Color.WHITE else Color.BLACK }
+        val source = Bitmap.createBitmap(pixels, 4, 8, Bitmap.Config.ARGB_8888)
+        val frame = Bitmap.createBitmap(source, 0, 4, 4, 4)
+
+        val entire = requireNotNull(calculateSampledBitmapLuminance(frame))
+        val top = requireNotNull(
+            calculateSampledBitmapLuminance(frame, area = WallpaperLightDetectionArea.TOP_QUARTER),
+        )
+
+        assertEquals(0.25, entire.average, 0.0001)
+        assertEquals(1.0, top.average, 0.0001)
+        assertEquals(1, top.sampledHeight)
+    }
+
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun rotatedJpeg_usesFocalPointInDisplayCoordinates() {

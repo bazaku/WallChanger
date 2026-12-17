@@ -21,6 +21,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.bazaku.wallchanger.wallpaper.LastWallpaperStore
+import com.bazaku.wallchanger.wallpaper.WallpaperLightDetectionArea
 import com.bazaku.wallchanger.wallpaper.shouldApplyWallpaperDim
 
 internal fun existingWallpaperUri(context: android.content.Context, store: LastWallpaperStore): Uri? {
@@ -35,6 +36,7 @@ internal fun WallpaperBackdrop(
     wallpaperAlpha: Float = 0.5f,
     wallpaperDimOpacity: Float = 0f,
     dimOnlyOnLightWallpaper: Boolean = false,
+    lightDetectionArea: WallpaperLightDetectionArea = WallpaperLightDetectionArea.ENTIRE_IMAGE,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
@@ -42,16 +44,16 @@ internal fun WallpaperBackdrop(
     val lifecycleOwner = LocalLifecycleOwner.current
     var backgroundUri by remember { mutableStateOf(existingWallpaperUri(context, lastWallpaperStore)) }
     var backgroundPosition by remember { mutableStateOf<WallpaperPosition?>(null) }
-    var wallpaperOverallLuminance by remember {
+    var sampledLuminance by remember {
         mutableStateOf(
-            backgroundUri?.let { lastWallpaperStore.getSampledLuminance(it)?.average?.toFloat() },
+            backgroundUri?.let { lastWallpaperStore.getSampledLuminance(it) },
         )
     }
 
     LaunchedEffect(backgroundUri, wallpaperPositionStore) {
         backgroundPosition = null
-        wallpaperOverallLuminance = backgroundUri?.let {
-            lastWallpaperStore.getSampledLuminance(it)?.average?.toFloat()
+        sampledLuminance = backgroundUri?.let {
+            lastWallpaperStore.getSampledLuminance(it)
         }
         backgroundUri?.let { uri ->
             wallpaperPositionStore.observe(uri).collect { position ->
@@ -65,8 +67,8 @@ internal fun WallpaperBackdrop(
             if (event == Lifecycle.Event.ON_RESUME) {
                 val uri = existingWallpaperUri(context, lastWallpaperStore)
                 backgroundUri = uri
-                wallpaperOverallLuminance = uri?.let {
-                    lastWallpaperStore.getSampledLuminance(it)?.average?.toFloat()
+                sampledLuminance = uri?.let {
+                    lastWallpaperStore.getSampledLuminance(it)
                 }
             }
         }
@@ -83,8 +85,8 @@ internal fun WallpaperBackdrop(
 
     DisposableEffect(lastWallpaperStore, backgroundUri) {
         val listener = lastWallpaperStore.registerSampledLuminanceChangeListener {
-            wallpaperOverallLuminance = backgroundUri?.let {
-                lastWallpaperStore.getSampledLuminance(it)?.average?.toFloat()
+            sampledLuminance = backgroundUri?.let {
+                lastWallpaperStore.getSampledLuminance(it)
             }
         }
         onDispose { lastWallpaperStore.unregisterSampledLuminanceChangeListener(listener) }
@@ -100,7 +102,10 @@ internal fun WallpaperBackdrop(
             )
         }
         if (wallpaperDimOpacity > 0f &&
-            shouldApplyWallpaperDim(dimOnlyOnLightWallpaper, wallpaperOverallLuminance)
+            shouldApplyWallpaperDim(
+                dimOnlyOnLightWallpaper,
+                sampledLuminance?.takeIf { it.area == lightDetectionArea }?.average?.toFloat(),
+            )
         ) {
             Box(
                 modifier = Modifier

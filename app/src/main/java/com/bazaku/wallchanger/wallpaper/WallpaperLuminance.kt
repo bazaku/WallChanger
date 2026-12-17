@@ -5,11 +5,17 @@ import kotlin.math.ceil
 import kotlin.math.pow
 import kotlin.math.sqrt
 
+enum class WallpaperLightDetectionArea(val label: String) {
+    ENTIRE_IMAGE("Entire image"),
+    TOP_QUARTER("Quarter top"),
+}
+
 data class WallpaperLuminanceInfo(
     val average: Double,
     val sampledPixelCount: Int,
     val sampledWidth: Int,
     val sampledHeight: Int,
+    val area: WallpaperLightDetectionArea = WallpaperLightDetectionArea.ENTIRE_IMAGE,
 )
 
 internal fun calculateRelativeLuminance(argb: Int): Double {
@@ -35,18 +41,23 @@ internal fun calculateAverageRelativeLuminance(pixels: IntArray): Double? {
 internal fun calculateSampledBitmapLuminance(
     bitmap: Bitmap,
     maxSampledPixelCount: Int = 4096,
+    area: WallpaperLightDetectionArea = WallpaperLightDetectionArea.ENTIRE_IMAGE,
 ): WallpaperLuminanceInfo? {
     if (bitmap.width <= 0 || bitmap.height <= 0) return null
 
+    val sampleHeight = when (area) {
+        WallpaperLightDetectionArea.ENTIRE_IMAGE -> bitmap.height
+        WallpaperLightDetectionArea.TOP_QUARTER -> (bitmap.height / 4).coerceAtLeast(1)
+    }
     val stride = ceil(
-        sqrt(bitmap.width.toDouble() * bitmap.height / maxSampledPixelCount),
+        sqrt(bitmap.width.toDouble() * sampleHeight / maxSampledPixelCount),
     ).toInt().coerceAtLeast(1)
     val row = IntArray(bitmap.width)
     var luminanceSum = 0.0
     var sampledPixelCount = 0
 
     var y = 0
-    while (y < bitmap.height) {
+    while (y < sampleHeight) {
         bitmap.getPixels(row, 0, bitmap.width, 0, y, bitmap.width, 1)
         var x = 0
         while (x < bitmap.width) {
@@ -61,6 +72,7 @@ internal fun calculateSampledBitmapLuminance(
         average = luminanceSum / sampledPixelCount,
         sampledPixelCount = sampledPixelCount,
         sampledWidth = (bitmap.width + stride - 1) / stride,
-        sampledHeight = (bitmap.height + stride - 1) / stride,
+        sampledHeight = (sampleHeight + stride - 1) / stride,
+        area = area,
     )
 }

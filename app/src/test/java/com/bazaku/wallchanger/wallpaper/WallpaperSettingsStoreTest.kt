@@ -31,6 +31,7 @@ class WallpaperSettingsStoreTest {
         assertSame(WallpaperChangeInterval.ONE_HOUR, store.wallpaperChangeInterval)
         assertEquals(0f, store.wallpaperDimOpacity, 0f)
         assertFalse(store.dimOnlyOnLightWallpaper)
+        assertSame(WallpaperLightDetectionArea.ENTIRE_IMAGE, store.wallpaperLightDetectionArea)
     }
 
     @Test
@@ -40,6 +41,7 @@ class WallpaperSettingsStoreTest {
             wallpaperChangeInterval = WallpaperChangeInterval.FIFTEEN_MINUTES
             wallpaperDimOpacity = 0.35f
             dimOnlyOnLightWallpaper = true
+            wallpaperLightDetectionArea = WallpaperLightDetectionArea.TOP_QUARTER
         }
 
         val reloaded = WallpaperSettingsStore(context)
@@ -48,6 +50,7 @@ class WallpaperSettingsStoreTest {
         assertSame(WallpaperChangeInterval.FIFTEEN_MINUTES, reloaded.wallpaperChangeInterval)
         assertEquals(0.35f, reloaded.wallpaperDimOpacity, 0f)
         assertTrue(reloaded.dimOnlyOnLightWallpaper)
+        assertSame(WallpaperLightDetectionArea.TOP_QUARTER, reloaded.wallpaperLightDetectionArea)
     }
 
     @Test
@@ -76,6 +79,9 @@ class WallpaperSettingsStoreTest {
         store.dimOnlyOnLightWallpaper = true
 
         assertEquals(3, changes)
+        store.wallpaperLightDetectionArea = WallpaperLightDetectionArea.TOP_QUARTER
+
+        assertEquals(4, changes)
         store.unregisterChangeListener(listener)
     }
 

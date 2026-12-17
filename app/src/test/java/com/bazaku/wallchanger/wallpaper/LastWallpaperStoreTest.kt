@@ -109,7 +109,7 @@ class LastWallpaperStoreTest {
     fun sampledLuminance_isStoredForMatchingImage() {
         val store = LastWallpaperStore(RuntimeEnvironment.getApplication())
         val image = Uri.parse("content://images/luminance.jpg")
-        val luminance = WallpaperLuminanceInfo(0.42, 100, 10, 10)
+        val luminance = WallpaperLuminanceInfo(0.42, 100, 10, 10, WallpaperLightDetectionArea.TOP_QUARTER)
 
         store.set(image, "content://folders/vacation")
         store.setSampledLuminance(image, luminance)

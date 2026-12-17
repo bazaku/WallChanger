@@ -63,6 +63,14 @@ class WallpaperSettingsStore(context: Context) {
             preferences.edit().putBoolean(KEY_DIM_ONLY_ON_LIGHT_WALLPAPER, enabled).apply()
         }
 
+    var wallpaperLightDetectionArea: WallpaperLightDetectionArea
+        get() = WallpaperLightDetectionArea.entries.firstOrNull {
+            it.name == preferences.getString(KEY_LIGHT_DETECTION_AREA, null)
+        } ?: WallpaperLightDetectionArea.ENTIRE_IMAGE
+        set(area) {
+            preferences.edit().putString(KEY_LIGHT_DETECTION_AREA, area.name).apply()
+        }
+
     var jpegExportQuality: Int
         get() = preferences.getInt(KEY_JPEG_EXPORT_QUALITY, DEFAULT_JPEG_EXPORT_QUALITY)
         set(quality) {
@@ -77,7 +85,8 @@ class WallpaperSettingsStore(context: Context) {
             if (key == KEY_CHANGE_ON_UNLOCK ||
                 key == KEY_CHANGE_INTERVAL ||
                 key == KEY_WALLPAPER_DIM_OPACITY ||
-                key == KEY_DIM_ONLY_ON_LIGHT_WALLPAPER
+                key == KEY_DIM_ONLY_ON_LIGHT_WALLPAPER ||
+                key == KEY_LIGHT_DETECTION_AREA
             ) {
                 onChanged()
             }
@@ -100,6 +109,7 @@ class WallpaperSettingsStore(context: Context) {
         const val DEFAULT_WALLPAPER_DIM_OPACITY = 0f
         const val KEY_DIM_ONLY_ON_LIGHT_WALLPAPER = "dim_only_on_light_wallpaper"
         const val DEFAULT_DIM_ONLY_ON_LIGHT_WALLPAPER = false
+        const val KEY_LIGHT_DETECTION_AREA = "light_detection_area"
         const val KEY_JPEG_EXPORT_QUALITY = "jpeg_export_quality"
         const val DEFAULT_JPEG_EXPORT_QUALITY = 85
         const val PREFERENCES_NAME = "wallpaper_settings"

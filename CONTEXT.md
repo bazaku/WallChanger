@@ -16,6 +16,9 @@ The portion of a source image framed for the wallpaper using a **draft position*
 **Exported crop**
 A separate image in the source image's watched folder that contains the **wallpaper crop** from the **draft position**. It can participate in wallpaper rotation.
 
+**Light detection area**
+The part of the visible wallpaper frame checked for brightness when **Dim only on light wallpaper** is enabled. It can be the entire frame or the top quarter of the frame. The brightness result determines whether to dim the whole wallpaper.
+
 ## Example
 
 **Developer** — If I drag the photo and choose **Save as new image**, which position does the copy use?
