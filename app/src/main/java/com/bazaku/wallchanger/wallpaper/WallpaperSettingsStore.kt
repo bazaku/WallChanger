@@ -3,6 +3,8 @@ package com.bazaku.wallchanger.wallpaper
 import android.content.Context
 import android.content.SharedPreferences
 
+internal val jpegExportQualityLevels = 80..100 step 5
+
 enum class WallpaperChangeInterval(
     val durationMs: Long,
     val label: String,
@@ -61,6 +63,13 @@ class WallpaperSettingsStore(context: Context) {
             preferences.edit().putBoolean(KEY_DIM_ONLY_ON_LIGHT_WALLPAPER, enabled).apply()
         }
 
+    var jpegExportQuality: Int
+        get() = preferences.getInt(KEY_JPEG_EXPORT_QUALITY, DEFAULT_JPEG_EXPORT_QUALITY)
+        set(quality) {
+            require(quality in jpegExportQualityLevels)
+            preferences.edit().putInt(KEY_JPEG_EXPORT_QUALITY, quality).apply()
+        }
+
     fun registerChangeListener(
         onChanged: () -> Unit,
     ): SharedPreferences.OnSharedPreferenceChangeListener {
@@ -91,6 +100,8 @@ class WallpaperSettingsStore(context: Context) {
         const val DEFAULT_WALLPAPER_DIM_OPACITY = 0f
         const val KEY_DIM_ONLY_ON_LIGHT_WALLPAPER = "dim_only_on_light_wallpaper"
         const val DEFAULT_DIM_ONLY_ON_LIGHT_WALLPAPER = false
+        const val KEY_JPEG_EXPORT_QUALITY = "jpeg_export_quality"
+        const val DEFAULT_JPEG_EXPORT_QUALITY = 85
         const val PREFERENCES_NAME = "wallpaper_settings"
     }
 }

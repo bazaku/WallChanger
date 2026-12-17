@@ -2,6 +2,7 @@ package com.bazaku.wallchanger
 
 import android.app.Application
 import android.content.Context
+import android.util.Size
 import com.bazaku.wallchanger.data.AndroidUriPermissionManager
 import com.bazaku.wallchanger.data.AppDatabase
 import com.bazaku.wallchanger.data.FolderRepository
@@ -23,6 +24,8 @@ class AppContainer(
     private val applicationScope: CoroutineScope,
 ) {
     private val applicationContext = context.applicationContext
+
+    internal var wallpaperSurfaceSize: Size? = null
 
     val database: AppDatabase by lazy { AppDatabase.getInstance(applicationContext) }
 

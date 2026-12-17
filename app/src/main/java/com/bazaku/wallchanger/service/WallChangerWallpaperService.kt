@@ -16,6 +16,7 @@ import android.graphics.Paint
 import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
+import android.util.Size
 import android.service.wallpaper.WallpaperService
 import android.view.SurfaceHolder
 import androidx.core.content.ContextCompat
@@ -56,6 +57,7 @@ class WallChangerWallpaperService : WallpaperService() {
         private val wallpaperSettings = appContainer.wallpaperSettingsStore
         private val wallpaperUpdater = appContainer.wallpaperUpdater
 
+        private var publishedSurfaceSize: Size? = null
         private var surfaceInitialization: Job? = null
         private var currentBitmap: Bitmap? = null
         private var currentColors: WallpaperColors? = null
@@ -141,6 +143,11 @@ class WallChangerWallpaperService : WallpaperService() {
         override fun onSurfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
             super.onSurfaceChanged(holder, format, width, height)
             if (width <= 0 || height <= 0) return
+            if (!isPreview) {
+                val size = Size(width, height)
+                publishedSurfaceSize = size
+                appContainer.wallpaperSurfaceSize = size
+            }
             val bitmap = currentBitmap
             if (bitmap != null) {
                 drawStatic(bitmap)
@@ -160,7 +167,20 @@ class WallChangerWallpaperService : WallpaperService() {
             currentBitmap?.let { drawStatic(it) }
         }
 
+        override fun onSurfaceDestroyed(holder: SurfaceHolder) {
+            clearSurfaceSize()
+            super.onSurfaceDestroyed(holder)
+        }
+
+        private fun clearSurfaceSize() {
+            if (appContainer.wallpaperSurfaceSize === publishedSurfaceSize) {
+                appContainer.wallpaperSurfaceSize = null
+            }
+            publishedSurfaceSize = null
+        }
+
         override fun onDestroy() {
+            clearSurfaceSize()
             if (receiverRegistered) {
                 this@WallChangerWallpaperService.unregisterReceiver(userPresentReceiver)
                 this@WallChangerWallpaperService.unregisterReceiver(rotateDueReceiver)

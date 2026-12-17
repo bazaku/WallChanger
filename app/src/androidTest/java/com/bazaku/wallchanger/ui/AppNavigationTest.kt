@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -87,7 +88,7 @@ class AppNavigationTest {
             SettingsScreen(onOpenDebug = { opened = true })
         }
 
-        composeRule.onNodeWithText("Wallpaper debug").performClick()
+        composeRule.onNodeWithText("Wallpaper debug").performScrollTo().performClick()
 
         assertTrue(opened)
     }

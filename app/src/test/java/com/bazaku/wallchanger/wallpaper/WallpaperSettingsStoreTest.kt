@@ -51,6 +51,17 @@ class WallpaperSettingsStoreTest {
     }
 
     @Test
+    fun jpegExportQualityDefaultsTo85AndPersistsEachSliderValue() {
+        val store = WallpaperSettingsStore(context)
+        assertEquals(85, store.jpegExportQuality)
+
+        for (quality in listOf(80, 85, 90, 95, 100)) {
+            store.jpegExportQuality = quality
+            assertEquals(quality, WallpaperSettingsStore(context).jpegExportQuality)
+        }
+    }
+
+    @Test
     fun settingChangesNotifyRegisteredListener() {
         val store = WallpaperSettingsStore(context)
         var changes = 0

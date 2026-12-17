@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -24,9 +26,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.bazaku.wallchanger.wallpaper.WallpaperChangeInterval
 import com.bazaku.wallchanger.wallpaper.WallpaperSettingsStore
+import com.bazaku.wallchanger.wallpaper.jpegExportQualityLevels
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -51,6 +56,10 @@ fun SettingsScreen(
         mutableStateOf(resolvedSettings.dimOnlyOnLightWallpaper)
     }
 
+    var jpegExportQuality by remember(resolvedSettings) {
+        mutableStateOf(resolvedSettings.jpegExportQuality)
+    }
+
     Scaffold(
         modifier = modifier,
         containerColor = Color.Transparent,
@@ -70,7 +79,8 @@ fun SettingsScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
+                .padding(innerPadding)
+                .verticalScroll(rememberScrollState()),
         ) {
             WallpaperSettingRow(
                 label = "Change wallpaper on unlock",
@@ -102,6 +112,31 @@ fun SettingsScreen(
                     resolvedSettings.dimOnlyOnLightWallpaper = enabled
                 },
             )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("JPEG export quality", modifier = Modifier.weight(1f))
+                    Text(jpegExportQuality.toString(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Slider(
+                    value = jpegExportQuality.toFloat(),
+                    onValueChange = { value ->
+                        val quality = value.roundToInt()
+                        jpegExportQuality = quality
+                        resolvedSettings.jpegExportQuality = quality
+                    },
+                    valueRange = jpegExportQualityLevels.first.toFloat()..jpegExportQualityLevels.last.toFloat(),
+                    steps = jpegExportQualityLevels.count() - 2,
+                    modifier = Modifier.semantics { contentDescription = "JPEG export quality" },
+                )
+            }
             WallpaperDebugSettingRow(onClick = onOpenDebug)
         }
     }

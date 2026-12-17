@@ -1,6 +1,10 @@
 package com.bazaku.wallchanger.ui
 
+import android.graphics.Point
 import android.net.Uri
+import android.util.Log
+import android.util.Size
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -18,6 +22,7 @@ import androidx.compose.material.icons.filled.CenterFocusStrong
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.material.icons.filled.SaveAs
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -36,6 +41,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntSize
@@ -45,10 +52,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.paging.PagingData
 import androidx.paging.compose.collectAsLazyPagingItems
+import com.bazaku.wallchanger.wallChangerAppContainer
 import com.bazaku.wallchanger.data.WallpaperPosition
 import com.bazaku.wallchanger.data.WallpaperPositionStore
 import com.bazaku.wallchanger.wallpaper.ImageEntry
 import com.bazaku.wallchanger.wallpaper.ImageSource
+import com.bazaku.wallchanger.wallpaper.exportWallpaperImage
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
@@ -163,6 +174,9 @@ fun FullscreenImageScreen(
         }
     }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val view = LocalView.current
+    var exporting by remember { mutableStateOf(false) }
     val currentPage = pagerState.currentPage.takeIf { it in 0 until pagedImages.itemCount }
     val currentUri = currentPage?.let { pagedImages[it]?.uri }
     val savedPosition = currentUri?.let { positionByUri[it.toString()] } ?: WallpaperPosition.centered()
@@ -184,6 +198,7 @@ fun FullscreenImageScreen(
     }
 
     BackHandler {
+        if (exporting) return@BackHandler
         if (adjusting) {
             finishAdjustment()
         } else {
@@ -200,6 +215,7 @@ fun FullscreenImageScreen(
             state = pagerState,
             modifier = Modifier.fillMaxSize(),
             userScrollEnabled = !adjusting,
+            key = { index -> pagedImages.peek(index)?.uri?.toString() ?: index },
         ) { page ->
             val imageUri = pagedImages[page]?.uri
             if (imageUri != null) {
@@ -250,15 +266,73 @@ fun FullscreenImageScreen(
             horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End,
         ) {
             if (adjusting) {
-                IconButton(onClick = { draftPosition = WallpaperPosition.centered() }) {
+                IconButton(
+                    enabled = !exporting && currentUri != null,
+                    onClick = {
+                        val uri = currentUri ?: return@IconButton
+                        val position = draftPosition
+                        val container = context.wallChangerAppContainer()
+                        val size = container.wallpaperSurfaceSize ?: view.display?.let { display ->
+                            @Suppress("DEPRECATION")
+                            val pixels = Point().also(display::getRealSize)
+                            Size(pixels.x, pixels.y)
+                        }
+                        if (size == null || size.width <= 0 || size.height <= 0) {
+                            Toast.makeText(context, "Wallpaper size is unavailable", Toast.LENGTH_SHORT).show()
+                            return@IconButton
+                        }
+                        exporting = true
+                        scope.launch {
+                            var saved = false
+                            val message = try {
+                                withContext(Dispatchers.IO + NonCancellable) {
+                                    val destination = exportWallpaperImage(
+                                        context.applicationContext, container.documentsGateway,
+                                        uri, folderUri, position, size, container.wallpaperSettingsStore.jpegExportQuality,
+                                    )
+                                    saved = true
+                                    // An in-flight refresh may have scanned before the new file was written.
+                                    if (destination in imageSource.rebuildCache(folderUri) ||
+                                        destination in imageSource.rebuildCache(folderUri)
+                                    ) {
+                                        "Saved new image"
+                                    } else {
+                                        "Image saved. Refresh the folder to see it."
+                                    }
+                                }
+                            } catch (error: CancellationException) {
+                                throw error
+                            } catch (error: Exception) {
+                                Log.w("FullscreenImageScreen", "Wallpaper export did not complete", error)
+                                when {
+                                    saved -> "Image saved. Refresh the folder to see it."
+                                    error is SecurityException -> "Could not save image. Check folder access."
+                                    else -> "Could not save new image"
+                                }
+                            } finally {
+                                exporting = false
+                            }
+                            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                ) {
+                    Icon(
+                        Icons.Filled.SaveAs,
+                        contentDescription = if (exporting) "Saving new image" else "Save as new image",
+                        tint = Color.White,
+                    )
+                }
+                IconButton(enabled = !exporting, onClick = { draftPosition = WallpaperPosition.centered() }) {
                     Icon(Icons.Filled.RestartAlt, contentDescription = "Reset position", tint = Color.White)
                 }
                 IconButton(
+                    enabled = !exporting,
                     onClick = ::finishAdjustment,
                 ) {
                     Icon(Icons.Filled.Close, contentDescription = "Cancel", tint = Color.White)
                 }
                 IconButton(
+                    enabled = !exporting && currentUri != null,
                     onClick = {
                         val uri = currentUri ?: return@IconButton
                         val position = draftPosition
