@@ -1,5 +1,6 @@
 package com.bazaku.wallchanger.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import java.time.DayOfWeek
@@ -15,6 +16,7 @@ data class WatchedFolder(
     val startMinuteOfDay: Int = 0,
     val endMinuteOfDay: Int = 1440,
     val weight: Int = 1,
+    @ColumnInfo(defaultValue = "0") val isFavorite: Boolean = false,
 )
 
 private fun DayOfWeek.bit(): Int = 1 shl (value - 1)

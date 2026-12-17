@@ -27,6 +27,17 @@ class FolderListScreenTest {
     }
 
     @Test
+    fun visibleFoldersMovesFavoritesAboveOtherFoldersEvenWhenEmpty() {
+        val alpha = folder("uri-a", "Alpha")
+        val beta = folder("uri-b", "Beta")
+        val favorite = beta.copy(isFavorite = true)
+        val emptyFolders = setOf(beta.uri)
+
+        assertEquals(listOf(favorite, alpha), visibleFolders(listOf(alpha, favorite), emptySet(), emptyFolders))
+        assertEquals(listOf(alpha, beta), visibleFolders(listOf(beta, alpha), emptySet(), emptyFolders))
+    }
+
+    @Test
     fun visibleFoldersOmitsPendingRemovals() {
         val folders = listOf(folder("uri-a", "Alpha"), folder("uri-b", "Beta"))
 

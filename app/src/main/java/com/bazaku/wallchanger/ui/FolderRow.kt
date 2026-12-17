@@ -8,9 +8,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -42,6 +46,7 @@ fun FolderRow(
     imageSource: ImageSource,
     isCurrent: Boolean,
     onToggle: (Boolean) -> Unit,
+    onFavoriteChange: (Boolean) -> Unit,
     onRemove: () -> Unit,
     onClick: () -> Unit,
     accessFailed: Boolean = false,
@@ -85,7 +90,7 @@ fun FolderRow(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(modifier = Modifier.padding(end = 8.dp)) {
+            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                 Text(
                     if (accessFailed) folder.displayName else folderRowTitle(folder, imageCount),
                 )
@@ -97,7 +102,12 @@ fun FolderRow(
                     )
                 }
             }
-            Spacer(modifier = Modifier.weight(1f))
+            IconToggleButton(checked = folder.isFavorite, onCheckedChange = onFavoriteChange) {
+                Icon(
+                    imageVector = if (folder.isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
+                    contentDescription = "Favorite ${folder.displayName}",
+                )
+            }
             Switch(checked = folder.enabled, onCheckedChange = onToggle)
         }
     }

@@ -45,6 +45,10 @@ class FolderListViewModel(
         viewModelScope.launch { repository.setWeight(uri, weight) }
     }
 
+    fun setFavorite(uri: Uri, isFavorite: Boolean) {
+        viewModelScope.launch { repository.setFavorite(uri, isFavorite) }
+    }
+
     fun replaceFolderUri(expected: WatchedFolder, picked: Uri, onResult: (Boolean) -> Unit) {
         viewModelScope.launch { onResult(repository.replaceFolderUri(expected, picked)) }
     }

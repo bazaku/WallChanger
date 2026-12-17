@@ -250,6 +250,28 @@ class AppDatabaseMigrationTest {
         db.close()
     }
 
+    @Test
+    fun migrate7To8_preservesFoldersAndDefaultsFavoriteToFalse() {
+        val databaseName = "migration-7-8"
+        createDatabase(databaseName, 7) { db ->
+            db.execSQL(
+                "INSERT INTO watched_folders " +
+                    "(uri, displayName, enabled, activeDaysMask, startMinuteOfDay, " +
+                    "endMinuteOfDay, weight) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                arrayOf<Any?>("content://folder", "Pictures", 1, 127, 0, 1440, 3),
+            )
+        }
+
+        val db = helper.runMigrationsAndValidate(databaseName, 8, true, AppDatabase.ALL_MIGRATIONS.last())
+        db.query("SELECT displayName, weight, isFavorite FROM watched_folders").use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals("Pictures", cursor.string("displayName"))
+            assertEquals(3, cursor.int("weight"))
+            assertEquals(0, cursor.int("isFavorite"))
+        }
+        db.close()
+    }
+
     private fun createDatabase(
         name: String,
         version: Int,

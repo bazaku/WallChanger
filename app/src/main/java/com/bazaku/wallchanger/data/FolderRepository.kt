@@ -52,6 +52,10 @@ class FolderRepository(
         dao.setWeight(uri.toString(), clampFolderWeight(weight))
     }
 
+    suspend fun setFavorite(uri: Uri, isFavorite: Boolean) {
+        dao.setFavorite(uri.toString(), isFavorite)
+    }
+
     suspend fun replaceFolderUri(expected: WatchedFolder, picked: Uri): Boolean {
         if (!treeDocumentIdsMatch(Uri.parse(expected.uri), picked)) return false
         permissionManager.persist(picked)

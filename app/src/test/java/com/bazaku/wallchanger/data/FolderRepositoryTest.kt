@@ -46,6 +46,12 @@ private class FakeFolderDao : FolderDao {
         }
     }
 
+    override suspend fun setFavorite(uri: String, isFavorite: Boolean) {
+        folders.value = folders.value.map {
+            if (it.uri == uri) it.copy(isFavorite = isFavorite) else it
+        }
+    }
+
     override suspend fun setWeight(uri: String, weight: Int) {
         folders.value = folders.value.map {
             if (it.uri == uri) it.copy(weight = weight) else it

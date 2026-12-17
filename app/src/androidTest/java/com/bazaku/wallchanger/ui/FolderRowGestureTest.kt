@@ -31,6 +31,7 @@ class FolderRowGestureTest {
                 imageSource = LocalContext.current.wallChangerAppContainer().imageSource,
                 isCurrent = false,
                 onToggle = {},
+                onFavoriteChange = {},
                 onRemove = { removals++ },
                 onClick = { opens++ },
             )

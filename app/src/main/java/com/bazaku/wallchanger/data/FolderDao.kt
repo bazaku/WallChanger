@@ -31,4 +31,7 @@ interface FolderDao {
 
     @Query("UPDATE watched_folders SET weight = :weight WHERE uri = :uri")
     suspend fun setWeight(uri: String, weight: Int)
+
+    @Query("UPDATE watched_folders SET isFavorite = :isFavorite WHERE uri = :uri")
+    suspend fun setFavorite(uri: String, isFavorite: Boolean)
 }

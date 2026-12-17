@@ -77,7 +77,11 @@ internal fun visibleFolders(
     emptyFolders: Set<String> = emptySet(),
 ): List<WatchedFolder> = folders
     .filterNot { it.uri in pendingRemoval }
-    .sortedWith(compareBy<WatchedFolder> { it.uri in emptyFolders }.thenBy { it.displayName })
+    .sortedWith(
+        compareByDescending<WatchedFolder> { it.isFavorite }
+            .thenBy { it.uri in emptyFolders }
+            .thenBy { it.displayName },
+    )
 
 internal fun isTopLevelFolderRoute(route: String?): Boolean = route == "list"
 
@@ -386,6 +390,9 @@ private fun FolderListContent(
                         accessFailed = folder.uri in unavailableFolders,
                         isCurrent = isCurrentWallpaperFolder(folder.uri, currentFolderUri),
                         onToggle = { enabled -> viewModel.setEnabled(Uri.parse(folder.uri), enabled) },
+                        onFavoriteChange = { isFavorite ->
+                            viewModel.setFavorite(Uri.parse(folder.uri), isFavorite)
+                        },
                         onRemove = {
                             if (folder.uri !in pendingRemoval) {
                                 pendingRemoval = pendingRemoval + folder.uri
