@@ -77,8 +77,12 @@ class LastWallpaperStore(context: Context) {
 
     fun requestRotate() = requestRotate(UUID.randomUUID().toString())
 
-    private fun requestRotate(id: String) {
-        prefs.edit().putString(KEY_ROTATE_REQUEST, id).apply()
+    private fun requestRotate(id: String, pick: WallpaperPick? = null) {
+        prefs.edit()
+            .putString(KEY_ROTATE_REQUEST, id)
+            .putString(KEY_REQUEST_IMAGE, pick?.imageUri?.toString())
+            .putString(KEY_REQUEST_FOLDER, pick?.folderUri)
+            .apply()
     }
 
     fun completeRotation(id: String) {
@@ -89,7 +93,10 @@ class LastWallpaperStore(context: Context) {
         prefs.edit().putLong(KEY_RELOAD_REQUEST, System.currentTimeMillis()).apply()
     }
 
-    suspend fun requestRotateAndAwaitUpdate(timeoutMs: Long = 3000): Boolean {
+    suspend fun requestRotateAndAwaitUpdate(
+        timeoutMs: Long = 3000,
+        pick: WallpaperPick? = null,
+    ): Boolean {
         return withTimeoutOrNull(timeoutMs) {
             suspendCancellableCoroutine<Boolean> { cont ->
                 val id = UUID.randomUUID().toString()
@@ -102,16 +109,23 @@ class LastWallpaperStore(context: Context) {
                 }
                 prefs.registerOnSharedPreferenceChangeListener(listener)
                 cont.invokeOnCancellation { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
-                requestRotate(id)
+                requestRotate(id, pick)
             }
         } ?: false
     }
 
     fun registerRotateRequestListener(
-        onRotateRequested: (String) -> Unit,
+        onRotateRequested: (String, WallpaperPick?) -> Unit,
     ): SharedPreferences.OnSharedPreferenceChangeListener {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == KEY_ROTATE_REQUEST) prefs.getString(key, null)?.let(onRotateRequested)
+            if (key == KEY_ROTATE_REQUEST) {
+                val request = prefs.all
+                val id = request[KEY_ROTATE_REQUEST] as? String
+                val image = request[KEY_REQUEST_IMAGE] as? String
+                val folder = request[KEY_REQUEST_FOLDER] as? String
+                val pick = if (image != null && folder != null) WallpaperPick(Uri.parse(image), folder) else null
+                if (id != null) onRotateRequested(id, pick)
+            }
         }
         prefs.registerOnSharedPreferenceChangeListener(listener)
         return listener
@@ -176,6 +190,8 @@ class LastWallpaperStore(context: Context) {
         const val KEY_LUMINANCE_AREA = "luminance_area"
         const val KEY_LUMINANCE_HEIGHT = "luminance_height"
         const val KEY_ROTATE_REQUEST = "rotate_request"
+        const val KEY_REQUEST_IMAGE = "rotate_request_image"
+        const val KEY_REQUEST_FOLDER = "rotate_request_folder"
         const val KEY_ROTATE_COMPLETE = "rotate_complete"
         const val KEY_RELOAD_REQUEST = "reload_request"
     }

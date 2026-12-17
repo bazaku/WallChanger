@@ -5,10 +5,10 @@ class WallpaperChangeAction(
     private val lastWallpaperStore: LastWallpaperStore,
     private val isLiveWallpaperActive: () -> Boolean,
 ) {
-    suspend fun change(): WallpaperChangeResult {
+    suspend fun change(pick: WallpaperPick? = null): WallpaperChangeResult {
         if (!isLiveWallpaperActive()) return WallpaperChangeResult.LiveWallpaperNotActive
 
-        return if (lastWallpaperStore.requestRotateAndAwaitUpdate()) {
+        return if (lastWallpaperStore.requestRotateAndAwaitUpdate(pick = pick)) {
             WallpaperChangeResult.Rotated
         } else {
             WallpaperChangeResult.RotationTimedOut

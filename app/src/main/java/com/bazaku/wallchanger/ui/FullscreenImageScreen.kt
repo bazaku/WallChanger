@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.SaveAs
+import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -52,7 +53,11 @@ import com.bazaku.wallchanger.data.WallpaperPosition
 import com.bazaku.wallchanger.data.WallpaperPositionStore
 import com.bazaku.wallchanger.wallpaper.ImageEntry
 import com.bazaku.wallchanger.wallpaper.ImageSource
+import com.bazaku.wallchanger.wallpaper.WallpaperChangeAction
+import com.bazaku.wallchanger.wallpaper.WallpaperPick
 import com.bazaku.wallchanger.wallpaper.exportWallpaperImage
+import com.bazaku.wallchanger.wallpaper.isWallChangerLiveWallpaperActive
+import com.bazaku.wallchanger.wallpaper.wallpaperChangeMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.flowOf
@@ -171,6 +176,7 @@ fun FullscreenImageScreen(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val view = LocalView.current
+    var applying by remember { mutableStateOf(false) }
     var exporting by remember { mutableStateOf(false) }
     val currentPage = pagerState.currentPage.takeIf { it in 0 until pagedImages.itemCount }
     val currentUri = currentPage?.let { pagedImages[it]?.uri }
@@ -320,6 +326,28 @@ fun FullscreenImageScreen(
                     Icon(Icons.Filled.Check, contentDescription = "Save position", tint = Color.White)
                 }
             } else {
+                if (!singleImage) {
+                    IconButton(
+                        enabled = !applying && currentUri != null,
+                        onClick = {
+                            val uri = currentUri ?: return@IconButton
+                            applying = true
+                            scope.launch {
+                                try {
+                                    val action = WallpaperChangeAction(
+                                        context.wallChangerAppContainer().lastWallpaperStore,
+                                    ) { isWallChangerLiveWallpaperActive(context) }
+                                    val result = action.change(WallpaperPick(uri, folderUri.toString()))
+                                    Toast.makeText(context, result.wallpaperChangeMessage(), Toast.LENGTH_SHORT).show()
+                                } finally {
+                                    applying = false
+                                }
+                            }
+                        },
+                    ) {
+                        Icon(Icons.Filled.Wallpaper, contentDescription = "Apply as wallpaper", tint = Color.White)
+                    }
+                }
                 IconButton(
                     onClick = {
                         draftPosition = savedPosition

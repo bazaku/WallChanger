@@ -32,7 +32,7 @@ class LastWallpaperStoreTest {
         val store = LastWallpaperStore(RuntimeEnvironment.getApplication())
         val image = Uri.parse("content://photos/one")
         store.set(image, "folder")
-        val listener = store.registerRotateRequestListener { id -> store.completeRotation(id) }
+        val listener = store.registerRotateRequestListener { id, _ -> store.completeRotation(id) }
 
         assertTrue(store.requestRotateAndAwaitUpdate())
         assertEquals(image, store.get())
@@ -40,9 +40,28 @@ class LastWallpaperStoreTest {
     }
 
     @Test
+    fun selectedImageRequestCarriesTheImageAndFolderWithoutChangingCurrentWallpaper() = runBlocking {
+        val store = LastWallpaperStore(RuntimeEnvironment.getApplication())
+        val current = Uri.parse("content://photos/current")
+        val selected = WallpaperPick(Uri.parse("content://photos/selected"), "selected-folder")
+        store.set(current, "current-folder")
+        val requests = mutableListOf<WallpaperPick?>()
+        val listener = store.registerRotateRequestListener { id, pick ->
+            requests.add(pick)
+            store.completeRotation(id)
+        }
+
+        assertTrue(store.requestRotateAndAwaitUpdate(pick = selected))
+        assertTrue(store.requestRotateAndAwaitUpdate())
+        assertEquals(listOf(selected, null), requests)
+        assertEquals(current, store.get())
+        store.unregisterRotateRequestListener(listener)
+    }
+
+    @Test
     fun uriChangesDoNotAcknowledgeAnUnrenderedRotation() = runBlocking {
         val store = LastWallpaperStore(RuntimeEnvironment.getApplication())
-        val listener = store.registerRotateRequestListener {
+        val listener = store.registerRotateRequestListener { _, _ ->
             store.set(Uri.parse("content://photos/unreadable"), "folder")
         }
 
@@ -54,7 +73,7 @@ class LastWallpaperStoreTest {
     fun requestRotate_notifiesRegisteredListener() {
         val store = LastWallpaperStore(RuntimeEnvironment.getApplication())
         var notifications = 0
-        val listener = store.registerRotateRequestListener { notifications++ }
+        val listener = store.registerRotateRequestListener { _, _ -> notifications++ }
 
         store.requestRotate()
 
@@ -66,7 +85,7 @@ class LastWallpaperStoreTest {
     fun requestRotate_afterUnregister_doesNotNotify() {
         val store = LastWallpaperStore(RuntimeEnvironment.getApplication())
         var notifications = 0
-        val listener = store.registerRotateRequestListener { notifications++ }
+        val listener = store.registerRotateRequestListener { _, _ -> notifications++ }
         store.unregisterRotateRequestListener(listener)
 
         store.requestRotate()

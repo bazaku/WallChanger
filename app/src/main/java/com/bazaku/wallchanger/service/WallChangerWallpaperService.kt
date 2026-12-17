@@ -21,6 +21,7 @@ import android.service.wallpaper.WallpaperService
 import android.view.SurfaceHolder
 import androidx.core.content.ContextCompat
 import com.bazaku.wallchanger.wallChangerAppContainer
+import com.bazaku.wallchanger.wallpaper.WallpaperPick
 import com.bazaku.wallchanger.wallpaper.BitmapCropUtil
 import com.bazaku.wallchanger.wallpaper.HourlyRotationScheduler
 import com.bazaku.wallchanger.wallpaper.WallpaperChangeInterval
@@ -130,7 +131,9 @@ class WallChangerWallpaperService : WallpaperService() {
                 receiverRegistered = true
             }
 
-            rotateRequestListener = lastWallpaperStore.registerRotateRequestListener { id -> rotate(requestId = id) }
+            rotateRequestListener = lastWallpaperStore.registerRotateRequestListener { id, pick ->
+                rotate(requestId = id, pick = pick)
+            }
             wallpaperReloadListener = lastWallpaperStore.registerWallpaperReloadListener {
                 scope.launch { renderLock.withLock { lastWallpaperStore.get()?.let { restore(it) } } }
             }
@@ -256,15 +259,27 @@ class WallChangerWallpaperService : WallpaperService() {
             return true
         }
 
-        private fun rotate(animate: Boolean = true, requestId: String? = null) {
-            scope.launch { renderLock.withLock { renderNext(animate, requestId) } }
+        private fun rotate(
+            animate: Boolean = true,
+            requestId: String? = null,
+            pick: WallpaperPick? = null,
+        ) {
+            scope.launch { renderLock.withLock { renderNext(animate, requestId, pick) } }
         }
 
-        private suspend fun renderNext(animate: Boolean, requestId: String? = null) {
+        private suspend fun renderNext(
+            animate: Boolean,
+            requestId: String? = null,
+            pick: WallpaperPick? = null,
+        ) {
             try {
-                val (next, bitmap) = wallpaperUpdater.pickNext { pick ->
-                    decode(pick.imageUri)?.let { pick to it }
-                } ?: return
+                val (next, bitmap) = if (pick == null) {
+                    wallpaperUpdater.pickNext { candidate ->
+                        decode(candidate.imageUri)?.let { candidate to it }
+                    } ?: return
+                } else {
+                    pick to (decode(pick.imageUri) ?: return)
+                }
                 val luminance = sampleLuminance(bitmap)
                 val previousLuminance = currentLuminance
                 currentLuminance = luminance
