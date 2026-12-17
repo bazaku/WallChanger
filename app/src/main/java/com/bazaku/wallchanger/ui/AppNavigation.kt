@@ -16,6 +16,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -24,6 +25,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import com.bazaku.wallchanger.wallpaper.LastWallpaperStore
 import com.bazaku.wallchanger.wallpaper.DocumentsGateway
 import com.bazaku.wallchanger.wallpaper.ImageSource
@@ -48,6 +50,8 @@ fun AppNavigation(
     documentsGateway: DocumentsGateway,
     wallpaperSettings: WallpaperSettingsStore,
     modifier: Modifier = Modifier,
+    editWallpaperPositionRequested: Boolean = false,
+    onEditWallpaperPositionRequestHandled: () -> Unit = {},
 ) {
     var wallpaperDimOpacity by remember(wallpaperSettings) {
         mutableStateOf(wallpaperSettings.wallpaperDimOpacity)
@@ -70,7 +74,18 @@ fun AppNavigation(
     var selectedTabName by rememberSaveable { mutableStateOf(AppTab.FOLDERS.name) }
     var folderListIsTopLevel by rememberSaveable { mutableStateOf(true) }
     var wallpaperDebugIsOpen by rememberSaveable { mutableStateOf(false) }
-    var previewEditImage by remember { mutableStateOf<Pair<Uri, Uri>?>(null) }
+    var previewEditImage by rememberSaveable { mutableStateOf<ArrayList<Uri>?>(null) }
+    val context = LocalContext.current
+    LaunchedEffect(editWallpaperPositionRequested) {
+        if (editWallpaperPositionRequested) {
+            selectedTabName = AppTab.PREVIEW.name
+            wallpaperDebugIsOpen = false
+            val imageUri = existingWallpaperUri(context, lastWallpaperStore)
+            val folderUri = lastWallpaperStore.getFolderUri()?.let(Uri::parse)
+            previewEditImage = if (imageUri != null && folderUri != null) arrayListOf(imageUri, folderUri) else null
+            onEditWallpaperPositionRequestHandled()
+        }
+    }
     val selectedTab = AppTab.valueOf(selectedTabName)
     val showBottomNavigation =
         previewEditImage == null &&
@@ -130,7 +145,7 @@ fun AppNavigation(
                         onChangeWallpaper = { onResult -> viewModel.applyWallpaperNow(onResult) },
                         lastWallpaperStore = lastWallpaperStore,
                         onEditPosition = { imageUri, folderUri ->
-                            previewEditImage = imageUri to folderUri
+                            previewEditImage = arrayListOf(imageUri, folderUri)
                         },
                         modifier = Modifier.fillMaxSize(),
                     )
