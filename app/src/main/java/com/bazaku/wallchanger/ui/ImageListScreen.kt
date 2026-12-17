@@ -379,6 +379,8 @@ fun ImageListScreen(
                                                         actionLabel = regrantActionLabel(folder.displayName),
                                                     )
                                                     if (result == SnackbarResult.ActionPerformed) onNeedsWriteGrant(folder)
+                                                } else {
+                                                    gridState.scrollToItem(0)
                                                 }
                                             } finally {
                                                 reloading = false
