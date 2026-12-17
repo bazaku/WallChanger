@@ -1,5 +1,13 @@
 # WallChanger
 
+## Functionality changes
+
+Whenever the user asks to add or modify app functionality, automatically load
+and apply the `$grill-with-docs` skill before implementing the change. Check
+the code and existing documentation first. For design questions that still
+need the user's input, ask one at a time, include your recommendation, and
+wait for the answer before continuing the design discussion.
+
 ## Project status
 
 WallChanger is a single-module Android wallpaper app with package
