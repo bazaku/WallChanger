@@ -4,12 +4,15 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.BitmapRegionDecoder
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.graphics.Matrix
 import android.graphics.Rect
 import android.graphics.RectF
 import androidx.exifinterface.media.ExifInterface
 import android.net.Uri
 import android.util.Log
+import androidx.compose.ui.geometry.Size
 import com.bazaku.wallchanger.data.WallpaperPosition
 import java.io.IOException
 import kotlin.math.roundToInt
@@ -40,6 +43,12 @@ object BitmapCropUtil {
                 }
             } ?: ExifInterface.ORIENTATION_NORMAL
             val transform = orientationTransform(orientation)
+            if (position != null && position.isTransformed) {
+                return decodeTransformed(
+                    context, imageUri, bounds.outWidth, bounds.outHeight,
+                    reqWidth, reqHeight, position.clamped(), transform,
+                )
+            }
             val cropRect = rawCropRect(
                 bounds.outWidth, bounds.outHeight, reqWidth, reqHeight,
                 position ?: WallpaperPosition.centered(), transform,
@@ -75,6 +84,64 @@ object BitmapCropUtil {
         } catch (e: SecurityException) {
             Log.w(TAG, "Lost permission for $imageUri", e)
             null
+        }
+    }
+
+    private fun decodeTransformed(
+        context: Context,
+        imageUri: Uri,
+        width: Int,
+        height: Int,
+        reqWidth: Int,
+        reqHeight: Int,
+        position: WallpaperPosition,
+        orientation: Matrix,
+    ): Bitmap? {
+        val oriented = RectF(0f, 0f, width.toFloat(), height.toFloat())
+        orientation.mapRect(oriented)
+        val framing = WallpaperFraming(
+            Size(oriented.width(), oriented.height()),
+            Size(reqWidth.toFloat(), reqHeight.toFloat()),
+            position,
+        )
+        val toFrame = Matrix(orientation).apply {
+            postTranslate(-oriented.left, -oriented.top)
+            postScale(framing.scale, framing.scale)
+            postRotate(position.rotationDegrees)
+            postTranslate(framing.origin.x, framing.origin.y)
+        }
+
+        // Decode only the source region that can contribute to the visible frame.
+        val inverse = Matrix()
+        if (!toFrame.invert(inverse)) return null
+        val visible = RectF(0f, 0f, reqWidth.toFloat(), reqHeight.toFloat())
+        inverse.mapRect(visible)
+        val region = Rect()
+        visible.roundOut(region)
+        if (!region.intersect(0, 0, width, height)) return null
+
+        val options = BitmapFactory.Options().apply {
+            inSampleSize = 1
+            while (inSampleSize * 2f * framing.scale <= 1f) inSampleSize *= 2
+        }
+        val decoded = context.contentResolver.openFileDescriptor(imageUri, "r")?.use { pfd ->
+            val decoder = BitmapRegionDecoder.newInstance(pfd.fileDescriptor, false) ?: return null
+            try {
+                decoder.decodeRegion(region, options)
+            } finally {
+                decoder.recycle()
+            }
+        } ?: return null
+        try {
+            val matrix = Matrix(toFrame).apply {
+                preTranslate(region.left.toFloat(), region.top.toFloat())
+                preScale(region.width().toFloat() / decoded.width, region.height().toFloat() / decoded.height)
+            }
+            return Bitmap.createBitmap(reqWidth, reqHeight, Bitmap.Config.ARGB_8888).also { bitmap ->
+                Canvas(bitmap).drawBitmap(decoded, matrix, Paint(Paint.FILTER_BITMAP_FLAG))
+            }
+        } finally {
+            decoded.recycle()
         }
     }
 

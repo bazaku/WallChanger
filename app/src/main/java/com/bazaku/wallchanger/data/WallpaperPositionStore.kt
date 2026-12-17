@@ -13,13 +13,15 @@ class WallpaperPositionStore(
     fun observeForFolder(folderUri: Uri): Flow<List<WallpaperPosition>> =
         dao.observeForFolder(folderUri.toString())
 
-    suspend fun save(imageUri: Uri, folderUri: Uri, focalX: Float, focalY: Float) {
+    suspend fun save(imageUri: Uri, folderUri: Uri, focalX: Float, focalY: Float, zoom: Float = 1f, rotationDegrees: Float = 0f) {
         dao.upsert(
             WallpaperPosition(
                 imageUri = imageUri.toString(),
                 folderUri = folderUri.toString(),
                 focalX = focalX,
                 focalY = focalY,
+                zoom = zoom,
+                rotationDegrees = rotationDegrees,
             ).clamped(),
         )
     }

@@ -5,10 +5,10 @@ WallChanger rotates wallpaper images from folders selected by the user. Its posi
 ## Language
 
 **Saved position**
-The focal point associated with a source image. WallChanger uses it when framing that image as wallpaper.
+The focal point, zoom, and rotation associated with a source image. WallChanger uses it when framing that image as wallpaper.
 
 **Draft position**
-The focal point currently being adjusted in the position editor. It becomes the **saved position** when the user chooses **Save position**.
+The focal point, zoom, and rotation currently being adjusted in the position editor. It becomes the **saved position** when the user chooses **Save position**.
 
 **Wallpaper crop**
 The portion of a source image framed for the wallpaper using a **draft position** or **saved position**.

@@ -9,7 +9,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,15 +38,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.paging.PagingData
@@ -182,11 +177,6 @@ fun FullscreenImageScreen(
     val savedPosition = currentUri?.let { positionByUri[it.toString()] } ?: WallpaperPosition.centered()
     var adjusting by remember { mutableStateOf(startInEditMode) }
     var draftPosition by remember(currentUri, savedPosition) { mutableStateOf(savedPosition) }
-    val latestDragHandler by androidx.compose.runtime.rememberUpdatedState<(Offset, IntSize) -> Unit>(
-        newValue = { dragAmount, viewport ->
-            draftPosition = draftPosition.draggedBy(dragAmount, viewport)
-        },
-    )
 
     fun finishAdjustment() {
         if (onEditFinished != null) {
@@ -219,38 +209,19 @@ fun FullscreenImageScreen(
         ) { page ->
             val imageUri = pagedImages[page]?.uri
             if (imageUri != null) {
-                AsyncImage(
-                    model = imageUri,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    alignment = WallpaperPositionAlignment(
-                        if (page == pagerState.currentPage && adjusting) {
-                            draftPosition
-                        } else {
-                            positionByUri[imageUri.toString()] ?: WallpaperPosition.centered()
-                        },
+                val editingPage = adjusting && page == pagerState.currentPage
+                FramedWallpaperImage(
+                    imageUri = imageUri,
+                    position = if (editingPage) draftPosition
+                        else positionByUri[imageUri.toString()] ?: WallpaperPosition.centered(),
+                    modifier = Modifier.fillMaxSize().then(
+                        if (adjusting) Modifier else Modifier.clickable { onDismiss() },
                     ),
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .then(
-                            if (adjusting && page == pagerState.currentPage) {
-                                Modifier.pointerInput(imageUri) {
-                                    detectDragGestures { change, dragAmount ->
-                                        change.consume()
-                                        latestDragHandler(dragAmount, size)
-                                    }
-                                }
-                            } else {
-                                Modifier
-                            },
-                        )
-                        .then(
-                            if (adjusting) {
-                                Modifier
-                            } else {
-                                Modifier.clickable { onDismiss() }
-                            },
-                        ),
+                    onPositionChange = if (editingPage) {
+                        { update -> draftPosition = update(draftPosition) }
+                    } else {
+                        null
+                    },
                 )
             }
         }
@@ -337,7 +308,10 @@ fun FullscreenImageScreen(
                         val uri = currentUri ?: return@IconButton
                         val position = draftPosition
                         scope.launch {
-                            wallpaperPositionStore.save(uri, folderUri, position.focalX, position.focalY)
+                            wallpaperPositionStore.save(
+                                uri, folderUri, position.focalX, position.focalY,
+                                position.zoom, position.rotationDegrees,
+                            )
                             onEditSaved?.invoke()
                             finishAdjustment()
                         }

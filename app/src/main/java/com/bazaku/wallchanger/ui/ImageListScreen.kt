@@ -57,7 +57,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerInputChange
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -66,7 +65,6 @@ import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemKey
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import coil.compose.AsyncImage
 import com.bazaku.wallchanger.data.WatchedFolder
 import com.bazaku.wallchanger.data.WallpaperPosition
 import com.bazaku.wallchanger.data.WallpaperPositionStore
@@ -502,13 +500,9 @@ fun ImageListScreen(
                                     },
                                 ),
                         ) {
-                            AsyncImage(
-                                model = uri,
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
-                                alignment = WallpaperPositionAlignment(
-                                    positionByUri[uri.toString()] ?: WallpaperPosition.centered(),
-                                ),
+                            FramedWallpaperImage(
+                                imageUri = uri,
+                                position = positionByUri[uri.toString()] ?: WallpaperPosition.centered(),
                                 modifier = Modifier.fillMaxSize(),
                             )
                             if (isSelected) {

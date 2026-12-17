@@ -13,7 +13,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import com.bazaku.wallchanger.data.WallpaperPosition
 import com.bazaku.wallchanger.data.WallpaperPositionStore
@@ -21,7 +20,6 @@ import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import coil.compose.AsyncImage
 import com.bazaku.wallchanger.wallpaper.LastWallpaperStore
 import com.bazaku.wallchanger.wallpaper.shouldApplyWallpaperDim
 
@@ -94,13 +92,9 @@ internal fun WallpaperBackdrop(
 
     Box(modifier = modifier.background(MaterialTheme.colorScheme.background)) {
         backgroundUri?.let { uri ->
-            AsyncImage(
-                model = uri,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                alignment = WallpaperPositionAlignment(
-                    backgroundPosition ?: WallpaperPosition.centered(),
-                ),
+            FramedWallpaperImage(
+                imageUri = uri,
+                position = backgroundPosition ?: WallpaperPosition.centered(),
                 alpha = wallpaperAlpha,
                 modifier = Modifier.matchParentSize(),
             )

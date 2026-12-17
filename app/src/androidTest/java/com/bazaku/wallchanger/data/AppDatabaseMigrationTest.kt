@@ -262,12 +262,33 @@ class AppDatabaseMigrationTest {
             )
         }
 
-        val db = helper.runMigrationsAndValidate(databaseName, 8, true, AppDatabase.ALL_MIGRATIONS.last())
+        val db = helper.runMigrationsAndValidate(databaseName, 8, true, AppDatabase.ALL_MIGRATIONS[6])
         db.query("SELECT displayName, weight, isFavorite FROM watched_folders").use { cursor ->
             assertTrue(cursor.moveToFirst())
             assertEquals("Pictures", cursor.string("displayName"))
             assertEquals(3, cursor.int("weight"))
             assertEquals(0, cursor.int("isFavorite"))
+        }
+        db.close()
+    }
+
+    @Test
+    fun migrate8To9_preservesFocalPointAndDefaultsToUntransformed() {
+        val databaseName = "migration-8-9"
+        createDatabase(databaseName, 8) { db ->
+            db.execSQL(
+                "INSERT INTO wallpaper_positions (imageUri, folderUri, focalX, focalY) VALUES (?, ?, ?, ?)",
+                arrayOf<Any?>("content://folder/image", "content://folder", 0.25f, 0.75f),
+            )
+        }
+
+        val db = helper.runMigrationsAndValidate(databaseName, 9, true, AppDatabase.ALL_MIGRATIONS.last())
+        db.query("SELECT focalX, focalY, zoom, rotationDegrees FROM wallpaper_positions").use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals(0.25f, cursor.float("focalX"))
+            assertEquals(0.75f, cursor.float("focalY"))
+            assertEquals(1f, cursor.float("zoom"))
+            assertEquals(0f, cursor.float("rotationDegrees"))
         }
         db.close()
     }

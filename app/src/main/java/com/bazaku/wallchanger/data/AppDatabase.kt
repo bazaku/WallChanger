@@ -10,13 +10,13 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 /**
  * Schema version 1 was the first released on-device database format.
  *
- * Every version from 1 through the current version 7 has an explicit upgrade
+ * Every version from 1 through the current version 9 has an explicit upgrade
  * migration. Unsupported upgrades are allowed to fail rather than deleting
  * user folders, image caches, or saved wallpaper positions.
  */
 @Database(
     entities = [WatchedFolder::class, FolderImageCache::class, FolderImage::class, WallpaperPosition::class],
-    version = 8,
+    version = 9,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -151,6 +151,13 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE wallpaper_positions ADD COLUMN zoom REAL NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE wallpaper_positions ADD COLUMN rotationDegrees REAL NOT NULL DEFAULT 0")
+            }
+        }
+
         internal val ALL_MIGRATIONS = arrayOf(
             MIGRATION_1_2,
             MIGRATION_2_3,
@@ -159,6 +166,7 @@ abstract class AppDatabase : RoomDatabase() {
             MIGRATION_5_6,
             MIGRATION_6_7,
             MIGRATION_7_8,
+            MIGRATION_8_9,
         )
 
         fun getInstance(context: Context): AppDatabase =
