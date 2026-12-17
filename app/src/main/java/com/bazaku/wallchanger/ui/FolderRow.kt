@@ -10,17 +10,21 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
@@ -51,6 +55,7 @@ fun FolderRow(
     onClick: () -> Unit,
     accessFailed: Boolean = false,
 ) {
+    var showActions by remember { mutableStateOf(false) }
     val previewImageUri by produceState<Uri?>(null, folder.uri, imageSource) {
         value = withContext(Dispatchers.IO) {
             folderReadOrNull { imageSource.getCachedCoverImageEntry(Uri.parse(folder.uri))?.uri }
@@ -71,8 +76,8 @@ fun FolderRow(
             .clip(MaterialTheme.shapes.medium)
             .combinedClickable(
                 onClick = onClick,
-                onLongClick = onRemove,
-                onLongClickLabel = "Remove folder",
+                onLongClick = { showActions = true },
+                onLongClickLabel = "Folder options",
             ),
     ) {
         AsyncImage(
@@ -102,13 +107,31 @@ fun FolderRow(
                     )
                 }
             }
-            IconToggleButton(checked = folder.isFavorite, onCheckedChange = onFavoriteChange) {
-                Icon(
-                    imageVector = if (folder.isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
-                    contentDescription = "Favorite ${folder.displayName}",
-                )
+            if (folder.isFavorite) {
+                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Filled.Star,
+                        contentDescription = "Favorite ${folder.displayName}",
+                    )
+                }
             }
             Switch(checked = folder.enabled, onCheckedChange = onToggle)
+        }
+        DropdownMenu(expanded = showActions, onDismissRequest = { showActions = false }) {
+            DropdownMenuItem(
+                text = { Text(if (folder.isFavorite) "Remove favorite" else "Add to favorites") },
+                onClick = {
+                    showActions = false
+                    onFavoriteChange(!folder.isFavorite)
+                },
+            )
+            DropdownMenuItem(
+                text = { Text("Delete folder") },
+                onClick = {
+                    showActions = false
+                    onRemove()
+                },
+            )
         }
     }
 }
